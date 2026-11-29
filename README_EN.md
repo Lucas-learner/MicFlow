@@ -26,38 +26,56 @@
 | --- | --- | --- |
 | **Link Button Short-Press** | ✅ Reliable (USB HID Consumer Control) | ✅ Reliable (Native `IOBluetooth` RFCOMM CH 12) |
 | **Tested Firmware** | `01.01.00.56` / `02.03.17.00` | `01.01.00.56` / `02.03.17.00` |
-| **Mid-Recording Stop Press** | ✅ Full support (48kHz USB Audio + HID) | ✅ Full support via built-in **MicFlow DJI Mic** (48kHz virtual mic decoded directly from RFCOMM CH 12 LC3 stream — bypasses Bluetooth HFP SCO conflict and upgrades 16kHz HFP to 48kHz) |
+| **Mid-Recording Stop Press** | ✅ Full support (48kHz USB Audio + HID) | ✅ With the included **MicFlow DJI Mic** microphone |
 | **macOS Permissions** | Accessibility + Input Monitoring | Accessibility + Bluetooth |
 
 ## Installation
 
-1. Download the latest `MicFlow-x.y.z-macOS-arm64.dmg` from [Releases](../../releases) and drag `MicFlow.app` to **Applications**.
-2. **First Launch (ad-hoc signed build)**: If macOS warns about an unverified developer, clear the quarantine attribute once:
-   ```bash
-   xattr -cr /Applications/MicFlow.app
-   ```
-3. **Grant Permissions**:
-   - **Accessibility** (required to post keyboard shortcuts);
-   - **Input Monitoring** (only required for USB Receiver mode);
-   - **Bluetooth** (prompted automatically when using Bluetooth mode).
-   > If macOS caches the permission state after enabling it in System Settings, click **Relaunch App** inside MicFlow.
+Requires macOS 14 or later. Audio components are included; no Homebrew or development tools are needed.
+
+1. Download the package for your Mac from [Releases](../../releases), drag MicFlow to Applications, and open it.
+2. Follow the app to allow Accessibility. USB also needs Input Monitoring; Bluetooth needs Bluetooth permission and a paired transmitter.
+3. For Bluetooth, click **Install Microphone** beside the connection status and approve the system installation prompt. Audio will briefly stop. Select **MicFlow DJI Mic** in your dictation app, the connection row will show **Normal** when audio is streaming.
+4. Record the shortcut used by your dictation app and test it. Press the transmitter's link button to start and stop dictation.
+
+Close the window to leave MicFlow in the menu bar. If permissions have not refreshed, click **Relaunch App**.
+
+### If macOS blocks the first launch
+
+Current unnotarized builds, including test builds, may require an extra step:
+
+- **Unidentified developer / Apple cannot check for malicious software**: try opening the app once, then go to **System Settings → Privacy & Security → Open Anyway** beside the MicFlow notice and confirm. See [Apple’s instructions](https://support.apple.com/en-us/102445).
+- **App is damaged and cannot be opened**: download it again from this project’s Releases and verify the published SHA256 checksum. If the download is intact and trusted but the warning persists, run:
+
+  ```bash
+  xattr -cr /Applications/MicFlow.app
+  ```
+
+  This clears extended attributes, including download quarantine, only on the specified app. It does not repair corrupted files. For a separate test build, use its actual path and quote paths containing spaces.
+
+Public releases require signing and notarization; local test packages may still show these warnings.
+
 
 ## Build & Release from Source
 
-Requires macOS 14+, Apple Command Line Tools, and `liblc3` (installed via Homebrew):
+Requires macOS 14+ and Xcode Command Line Tools. Pinned codec sources are included; Homebrew is not required.
 
 ```bash
-# Install liblc3 dependency (bundled automatically inside MicFlow.app)
-brew install liblc3
-
-# Build local build/MicFlow.app (including MicFlowAudio.driver)
 bash build.sh
-
-# Run unit tests + build DMG, ZIP, and SHA256SUMS.txt
-bash release.sh
+bash tests/run.sh
 ```
 
+Public releases require a Developer ID Application identity and an existing notarytool keychain profile:
+
+```bash
+SIGN_IDENTITY="Developer ID Application: …" NOTARY_PROFILE="…" bash release.sh
+```
+
+The release script validates dependencies, signs, notarizes, and staples artifacts. `ALLOW_UNSIGNED_RELEASE=1 bash release.sh` is available only for local packaging checks; those artifacts must not be published. See [DEVELOPMENT.md](DEVELOPMENT.md).
+
 ## Protocol Credits
+
+Thanks to [@theonlin0725](https://github.com/theonlin0725) for the Bluetooth audio and virtual microphone implementation in [PR #1](https://github.com/Lucas-learner/MicFlow/pull/1).
 
 - [saqibnizami/dji-mic-for-wispr-flow](https://github.com/saqibnizami/dji-mic-for-wispr-flow/blob/main/docs/research.md)
 - [jtc268/dji-mic-mini-action-button](https://github.com/jtc268/dji-mic-mini-action-button)
@@ -66,4 +84,4 @@ bash release.sh
 
 ## License
 
-[MIT License](LICENSE)
+[MIT License](LICENSE). Bundled liblc3 is licensed under [Apache-2.0](vendor/liblc3/LICENSE).

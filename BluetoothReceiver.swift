@@ -51,8 +51,6 @@ final class BluetoothReceiver {
 
     private let update: (String) -> Void
     private let press: (Int) -> Void
-    var onRawData: (([UInt8], TimeInterval) -> Void)?
-    var onLifecycle: ((String) -> Void)?
     var onAudioFrame: ((ArraySlice<UInt8>, UInt8) -> Void)?
     var onStreamingStopped: (() -> Void)?
 
@@ -195,22 +193,18 @@ final class BluetoothReceiver {
         fastRetries = 0
         openedAt = ProcessInfo.processInfo.systemUptime
         lastDataAt = nil
-        onLifecycle?("OPEN_OK mtu=\(ch.getMTU())")
         startWatchdog(generation: generation)
-        if !receivedValidStatus {
-            update("已建立蓝牙通道，等待 \(targetName) 数据…")
-        }
+        update("\(targetName) 已连接")
     }
 
     private func handleData(_ bytes: [UInt8], generation: Int) {
         guard generation == self.generation else { return }
         let now = ProcessInfo.processInfo.systemUptime
         lastDataAt = now
-        onRawData?(bytes, now)
         let presses = decoder.receive(bytes, now: now, onAudioFrame: onAudioFrame)
         if !receivedValidStatus && decoder.validStatuses > 0 {
             receivedValidStatus = true
-            update("蓝牙已连接（\(targetName)），正在监听配对键")
+            update("\(targetName) 已连接")
         }
         if presses > 0 {
             press(presses)
@@ -230,14 +224,12 @@ final class BluetoothReceiver {
                 if audioActive {
                     if !self.pausedForAudio {
                         self.pausedForAudio = true
-                        self.onLifecycle?("WATCHDOG_PAUSED_FOR_SCO")
-                        self.update("检测到外部应用占用了旧蓝牙 HFP 通道：请在语音软件中改选「MicFlow DJI Mic」")
+                        self.update("请将语音应用的麦克风切换为「MicFlow DJI Mic」")
                     }
                     continue
                 }
                 if self.pausedForAudio {
                     self.pausedForAudio = false
-                    self.onLifecycle?("WATCHDOG_RESUMED_REOPEN")
                     self.closeChannel()
                     self.fastRetries = 0
                     self.scheduleRetry(generation: generation, delay: 0.4)
@@ -247,7 +239,6 @@ final class BluetoothReceiver {
                 let stalledAfterData = self.lastDataAt.map { now - $0 >= 2.5 } ?? false
                 let stalledAfterOpen = self.lastDataAt == nil && (self.openedAt.map { now - $0 >= 3.0 } ?? false)
                 if stalledAfterData || stalledAfterOpen {
-                    self.onLifecycle?("WATCHDOG_STALLED_REOPEN")
                     self.closeChannel()
                     self.fastRetries += 1
                     let delay = self.fastRetries <= 2 ? 0.8 : 2.5
@@ -310,7 +301,6 @@ final class BluetoothReceiver {
 
     private func handleClose(_ ch: IOBluetoothRFCOMMChannel, generation: Int) {
         guard generation == self.generation, ch === channel else { return }
-        onLifecycle?("CLOSED_BY_PEER")
         closeChannel()
         update("\(targetName) 蓝牙已断开，正在等待重连…")
         scheduleRetry(generation: generation, delay: 1.5)

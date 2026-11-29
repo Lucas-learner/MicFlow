@@ -45,8 +45,30 @@ struct L10n {
     }
 
     func translateStatus(_ raw: String) -> String {
+        if raw.hasSuffix(" 已连接") {
+            let name = raw.dropLast(" 已连接".count)
+            return t(raw, "\(name) connected")
+        }
+        if raw.hasPrefix("蓝牙已连接（"), raw.hasSuffix("），正在监听配对键") {
+            let name = raw.dropFirst("蓝牙已连接（".count).dropLast("），正在监听配对键".count)
+            return t("\(name) 已连接", "\(name) connected")
+        }
+        if raw == "USB 接收器已连接，正在监听配对键" { return t("USB 已连接", "USB connected") }
+        if raw.hasPrefix("已建立蓝牙通道，等待 "), raw.hasSuffix(" 数据…") {
+            let name = raw.dropFirst("已建立蓝牙通道，等待 ".count).dropLast(" 数据…".count)
+            return t("\(name) 已连接", "\(name) connected")
+        }
+        if raw.hasSuffix(" 蓝牙已断开，正在等待重连…") { return t("正在重连…", "Reconnecting…") }
         guard !zh else { return raw }
         let map: [(String, String)] = [
+            ("正在设置，请在系统弹窗中授权…", "Setting up — approve the system prompt…"),
+            ("设置完成", "Setup complete"),
+            ("未能启动麦克风，请重新打开应用后重试", "Microphone unavailable. Relaunch the app and try again."),
+            ("设置未完成，请重试", "Setup failed. Please try again."),
+            ("正在移除…", "Removing…"),
+            ("已移除", "Removed"),
+            ("移除未完成，请重试", "Removal failed. Please try again."),
+            ("请将语音应用的麦克风切换为「MicFlow DJI Mic」", "Select “MicFlow DJI Mic” in your dictation app"),
             ("等待连接 DJI Mic Mini（USB 接收器或蓝牙）", "Waiting for DJI Mic Mini (USB or Bluetooth)"),
             ("等待 DJI USB 接收器", "Waiting for DJI USB Receiver"),
             ("USB 接收器已连接，正在监听配对键", "USB receiver connected — listening for link button"),

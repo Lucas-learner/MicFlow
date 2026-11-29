@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.0 (2026-11-29)
+
+- Add the built-in MicFlow DJI Mic input for pure Bluetooth dictation with start/stop from the transmitter link button.
+- Simplify connection status and microphone setup into one row; show install or repair actions only when needed.
+- Bundle the pinned LC3 codec for macOS 14+, with no Homebrew runtime dependency.
+- Improve component setup, version checks, and connection status updates.
+- Clarify first-launch security prompts in Chinese and English documentation.
+- Thanks to [@theonlin0725](https://github.com/theonlin0725) for the Bluetooth audio implementation in [PR #1](https://github.com/Lucas-learner/MicFlow/pull/1).
+
 ## v0.5.0 (2026-11-28)
 
 ### Highlights

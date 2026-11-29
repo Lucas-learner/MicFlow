@@ -1,6 +1,6 @@
 # MicFlow 开发记录
 
-2026-11-28 · 当前版本 0.4.0
+2026-11-29 · 当前版本 0.6.0
 
 ## 开发与实机验证记录
 
@@ -24,6 +24,17 @@
 
 ## 构建与授权
 
-最低系统版本为 macOS 14，构建需安装 `liblc3`（`brew install liblc3`）。使用 `bash build.sh` 构建 `build/MicFlow.app`（内置 `liblc3.1.dylib` 与 `MicFlowAudio.driver`）。临时签名的应用更新或改名后，若 macOS 保留旧授权记录，请在系统设置中移除旧条目并重新添加 `build/MicFlow.app`。
+最低系统版本为 macOS 14，固定版本的 `liblc3` 源码已随项目提供，无需安装 Homebrew。使用 `bash build.sh` 构建 `build/MicFlow.app`（内置 `liblc3.1.dylib` 与 `MicFlowAudio.driver`）。临时签名的应用更新或改名后，若 macOS 保留旧授权记录，请在系统设置中移除旧条目并重新添加 `build/MicFlow.app`。
 
 启动和构建方法见 [README.md](README.md)。
+
+## 发布要求
+
+- LC3 固定为 vendor/liblc3 中的 v1.1.3，源码、许可证和上游提交记录随项目保存；应用中打包许可证。
+- 应用、HAL 驱动、解码库均以 macOS 14 为最低部署版本。build.sh 的 ARCH 可设为 arm64 或 x86_64，发布包按架构命名。
+- 开发构建用临时签名；公开 release.sh 必须设置 SIGN_IDENTITY（Developer ID Application）与 NOTARY_PROFILE（已配置的 notarytool 钥匙串配置）。凭据由发布者提供，不存入项目。
+- 发布脚本先测试、构建、检查依赖，再公证应用并装订票据，最后打包、公证 DMG。没有凭据时默认失败；ALLOW_UNSIGNED_RELEASE=1 只用于本地检查。
+- 首次蓝牙使用由应用安装内置 HAL 组件，等待设备出现；用户在语音软件中选 MicFlow DJI Mic。用户无需安装开发工具或解码库。
+- UI 仅展示连接状态和必要操作；安装完成后弹窗说明语音应用中的输入选择；正常时在连接状态右侧显示「正常」，未安装或故障时才显示安装、更新或修复动作。
+
+独立测试构建：`TEST_BUILD=1 bash build.sh`，生成 `build/MicFlow Test.app`。其 Bundle ID、名称和可执行文件均与正式版独立；请勿同时运行多个版本争用蓝牙连接。

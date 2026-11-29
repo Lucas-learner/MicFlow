@@ -12,6 +12,9 @@ final class BluetoothAudioBridge: ObservableObject {
     static let installedDriverPath = "/Library/Audio/Plug-Ins/HAL/MicFlowAudio.driver"
 
     @Published private(set) var isDriverInstalled = false
+    @Published private(set) var isInstalling = false
+    @Published private(set) var isComponentOnDisk = false
+    @Published var showingInputSelection = false
     @Published private(set) var driverNeedsUpdate = false
     @Published private(set) var isVirtualMicDefaultInput = false
     @Published private(set) var isStreaming = false
@@ -178,6 +181,12 @@ final class BluetoothAudioBridge: ObservableObject {
         inputLevel = 0
     }
 
+    private static func componentVersion(at url: URL) -> String? {
+        guard let data = try? Data(contentsOf: url.appendingPathComponent("Contents/Info.plist")),
+              let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return nil }
+        return info["CFBundleVersion"] as? String
+    }
+
     func refreshAudioDeviceState() {
         let devID = Self.findVirtualMicDeviceID()
         let changed = (devID != virtualDeviceID)
@@ -186,7 +195,13 @@ final class BluetoothAudioBridge: ObservableObject {
         }
         virtualDeviceID = devID
         isDriverInstalled = (devID != kAudioObjectUnknown)
-        driverNeedsUpdate = !isDriverInstalled && FileManager.default.fileExists(atPath: Self.installedDriverPath)
+        isComponentOnDisk = FileManager.default.fileExists(atPath: Self.installedDriverPath)
+        let installed = Self.componentVersion(at: URL(fileURLWithPath: Self.installedDriverPath))
+        let bundled = Bundle.main.resourceURL.flatMap { Self.componentVersion(at: $0.appendingPathComponent("MicFlowAudio.driver")) }
+        // Loading failures are not updates. Only an actually newer bundled version is an update.
+        driverNeedsUpdate = installed.flatMap { current in
+            bundled.map { current.compare($0, options: .numeric) == .orderedAscending }
+        } ?? false
         isVirtualMicDefaultInput = (devID != kAudioObjectUnknown) && (Self.defaultInputDeviceID() == devID)
         ensureDefaultOutputIsNotDJIHFP()
 
@@ -257,50 +272,57 @@ final class BluetoothAudioBridge: ObservableObject {
     }
 
     func installDriver() {
+        guard !isInstalling else { return }
         guard let bundledDriver = Bundle.main.resourceURL?.appendingPathComponent("MicFlowAudio.driver"),
               FileManager.default.fileExists(atPath: bundledDriver.path) else {
-            driverStatusMessage = "应用包内未找到 MicFlowAudio.driver，请重新执行 bash build.sh 构建"
+            driverStatusMessage = "设置未完成，请重试"
             return
         }
-        driverStatusMessage = "正在安装虚拟麦克风驱动（请在系统弹窗输入管理员密码）…"
+        isInstalling = true
+        driverStatusMessage = "正在设置，请在系统弹窗中授权…"
         let src = bundledDriver.path.replacingOccurrences(of: "'", with: "'\\''")
         let dst = Self.installedDriverPath
-        Task.detached(priority: .userInitiated) {
-            let shellCmd = "rm -rf '\(dst)' && cp -R '\(src)' '\(dst)' && chown -R root:wheel '\(dst)' && chmod -R 755 '\(dst)' && killall -9 coreaudiod"
-            let errorText = Self.runAdminShellScript(shellCmd)
-            try? await Task.sleep(for: .milliseconds(1400))
-            await MainActor.run { [weak self] in
-                guard let self else { return }
+        Task { [weak self] in
+            // Stage the complete bundle before replacing the installed copy.
+            let shellCmd = "set -e; mkdir -p /Library/Audio/Plug-Ins/HAL; stage=$(mktemp -d /Library/Audio/Plug-Ins/HAL/.micflow.XXXXXX); trap 'rm -rf \"$stage\"' EXIT; cp -R '\(src)' \"$stage/MicFlowAudio.driver\"; chown -R root:wheel \"$stage\"; chmod -R 755 \"$stage\"; rm -rf '\(dst)'; mv \"$stage/MicFlowAudio.driver\" '\(dst)'; killall -9 coreaudiod || true"
+            let errorText = await Task.detached(priority: .userInitiated) {
+                Self.runAdminShellScript(shellCmd)
+            }.value
+            guard let self else { return }
+            defer { self.isInstalling = false }
+            guard errorText == nil else {
+                self.driverStatusMessage = "设置未完成，请重试"
+                return
+            }
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(500))
                 self.refreshAudioDeviceState()
-                if let errorText {
-                    self.driverStatusMessage = "驱动安装未完成：\(errorText)"
-                } else if self.isDriverInstalled {
+                if self.isDriverInstalled {
                     self.setAsDefaultInput()
-                    self.driverStatusMessage = "驱动就绪！已自动将系统默认输入切换为 MicFlow DJI Mic（48 kHz）"
-                } else {
-                    self.driverStatusMessage = "已复制驱动并重启音频服务，请稍候 1 秒或重新打开应用"
+                    self.driverStatusMessage = ""
+                    self.showingInputSelection = true
+                    return
                 }
             }
+            self.driverStatusMessage = "未能启动麦克风，请重新打开应用后重试"
         }
     }
 
     func uninstallDriver() {
-        driverStatusMessage = "正在卸载虚拟麦克风驱动…"
+        guard !isInstalling else { return }
+        isInstalling = true
+        driverStatusMessage = "正在移除…"
         stopOutputIO()
         let dst = Self.installedDriverPath
-        Task.detached(priority: .userInitiated) {
-            let shellCmd = "rm -rf '\(dst)' && killall -9 coreaudiod"
-            let errorText = Self.runAdminShellScript(shellCmd)
-            try? await Task.sleep(for: .milliseconds(1200))
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                self.refreshAudioDeviceState()
-                if let errorText {
-                    self.driverStatusMessage = "卸载未完成：\(errorText)"
-                } else {
-                    self.driverStatusMessage = "已卸载 MicFlow 虚拟麦克风驱动"
-                }
-            }
+        Task { [weak self] in
+            let errorText = await Task.detached(priority: .userInitiated) {
+                Self.runAdminShellScript("rm -rf '\(dst)' && killall -9 coreaudiod")
+            }.value
+            try? await Task.sleep(for: .seconds(2))
+            guard let self else { return }
+            self.refreshAudioDeviceState()
+            self.isInstalling = false
+            self.driverStatusMessage = errorText == nil ? "" : "移除未完成，请重试"
         }
     }
 
