@@ -5,7 +5,8 @@ cd "$(dirname "$0")"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
 ARCH=${ARCH:-$(uname -m)}
 export ARCH
-# Public artifacts must be signed and notarized. Local smoke packages are explicit.
+# Signing and notarization are the default. Unnotarized distribution is an
+# explicit publisher choice; disclose it and first-launch steps in the release.
 if [ "${ALLOW_UNSIGNED_RELEASE:-0}" != "1" ]; then
   : "${SIGN_IDENTITY:?Set SIGN_IDENTITY to a Developer ID Application identity}"
   : "${NOTARY_PROFILE:?Set NOTARY_PROFILE to an existing notarytool keychain profile}"

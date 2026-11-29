@@ -121,6 +121,8 @@ final class BluetoothAudioBridge: ObservableObject {
     private var lastFrameAt: TimeInterval = 0
     private var meterTask: Task<Void, Never>?
     private var devicesListenerInstalled = false
+    private var bluetoothMode = false
+    private var preferUSBInput = false
 
     init() {
         lc3Decoder = micflow_lc3_create()
@@ -137,7 +139,7 @@ final class BluetoothAudioBridge: ObservableObject {
     }
 
     func feedLC3Frame(_ slice: ArraySlice<UInt8>, sequence: UInt8) {
-        guard let dec = lc3Decoder, slice.count == 111 else { return }
+        guard bluetoothMode, let dec = lc3Decoder, slice.count == 111 else { return }
 
         // Packet-loss concealment if any 5 ms packet was skipped over Bluetooth.
         if let prev = lastSequence {
@@ -178,7 +180,17 @@ final class BluetoothAudioBridge: ObservableObject {
         stopOutputIO()
         rtBuffer.reset()
         lastSequence = nil
+        lastFrameAt = 0
         inputLevel = 0
+    }
+
+    /// USB uses the receiver's native audio input. Keep virtual audio and HFP
+    /// protection scoped to Bluetooth, independently of shortcut permissions.
+    func configureRouting(bluetooth: Bool, preferUSB: Bool) {
+        bluetoothMode = bluetooth
+        preferUSBInput = preferUSB
+        if !bluetooth { stopStreaming() }
+        refreshAudioDeviceState()
     }
 
     private static func componentVersion(at url: URL) -> String? {
@@ -203,14 +215,28 @@ final class BluetoothAudioBridge: ObservableObject {
             bundled.map { current.compare($0, options: .numeric) == .orderedAscending }
         } ?? false
         isVirtualMicDefaultInput = (devID != kAudioObjectUnknown) && (Self.defaultInputDeviceID() == devID)
+        if preferUSBInput && isVirtualMicDefaultInput,
+           let usbInput = Self.findDJIUSBInputDeviceID() {
+            var input = usbInput
+            var address = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            if AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil,
+                                          UInt32(MemoryLayout<AudioDeviceID>.size), &input) == noErr {
+                isVirtualMicDefaultInput = false
+            }
+        }
         ensureDefaultOutputIsNotDJIHFP()
 
-        if isDriverInstalled && !outputRunning && (ProcessInfo.processInfo.systemUptime - lastFrameAt) < 0.5 {
+        if bluetoothMode && isDriverInstalled && !outputRunning && (ProcessInfo.processInfo.systemUptime - lastFrameAt) < 0.5 {
             startOutputIO()
         }
     }
 
     func setAsDefaultInput() {
+        guard bluetoothMode else { return }
         refreshAudioDeviceState()
         guard virtualDeviceID != kAudioObjectUnknown else {
             driverStatusMessage = "未检测到 MicFlow DJI Mic，请先安装/更新虚拟麦克风驱动"
@@ -243,7 +269,7 @@ final class BluetoothAudioBridge: ObservableObject {
     /// as the system default output. Any notification chime / dictation beep sent there opens HFP SCO
     /// and silences CH 12. Automatically move default output back to Built-in Speakers / real output.
     func ensureDefaultOutputIsNotDJIHFP() {
-        guard isDriverInstalled else { return }
+        guard bluetoothMode && isDriverInstalled else { return }
         let currentOut = Self.defaultOutputDeviceID(system: false)
         let currentSysOut = Self.defaultOutputDeviceID(system: true)
         let outIsDJI = Self.isDJIBTDevice(currentOut)
@@ -300,7 +326,7 @@ final class BluetoothAudioBridge: ObservableObject {
                 if self.isDriverInstalled {
                     self.setAsDefaultInput()
                     self.driverStatusMessage = ""
-                    self.showingInputSelection = true
+                    self.showingInputSelection = self.bluetoothMode
                     return
                 }
             }
@@ -329,7 +355,7 @@ final class BluetoothAudioBridge: ObservableObject {
     // MARK: - CoreAudio Output IO
 
     private func startOutputIO() {
-        guard !outputRunning, virtualDeviceID != kAudioObjectUnknown else { return }
+        guard bluetoothMode, !outputRunning, virtualDeviceID != kAudioObjectUnknown else { return }
         let devID = virtualDeviceID
         let context = Unmanaged.passUnretained(rtBuffer).toOpaque()
         var procID: AudioDeviceIOProcID?
@@ -488,7 +514,42 @@ final class BluetoothAudioBridge: ObservableObject {
 
     private static func isDJIBTDevice(_ id: AudioDeviceID) -> Bool {
         let lower = deviceName(id).lowercased()
-        return lower.contains("dji mic mini") || lower.contains("djimicmini")
+        let transport = deviceTransport(id)
+        return (transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE)
+            && (lower.contains("dji mic mini") || lower.contains("djimicmini"))
+    }
+
+    private static func deviceTransport(_ id: AudioDeviceID) -> UInt32 {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyTransportType,
+            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var transport: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        _ = AudioObjectGetPropertyData(id, &address, 0, nil, &size, &transport)
+        return transport
+    }
+
+    private static func findDJIUSBInputDeviceID() -> AudioDeviceID? {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices,
+            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size) == noErr else { return nil }
+        var devices = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
+        guard !devices.isEmpty,
+              AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &devices) == noErr else { return nil }
+        return devices.first { id in
+            guard deviceTransport(id) == kAudioDeviceTransportTypeUSB else { return false }
+            var manufacturerAddress = AudioObjectPropertyAddress(mSelector: kAudioObjectPropertyManufacturer,
+                mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+            var manufacturer: Unmanaged<CFString>?
+            var manufacturerSize = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+            guard AudioObjectGetPropertyData(id, &manufacturerAddress, 0, nil, &manufacturerSize, &manufacturer) == noErr,
+                  let name = manufacturer?.takeRetainedValue() as String?,
+                  name.lowercased().contains("dji") else { return false }
+            var streams = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreams,
+                mScope: kAudioObjectPropertyScopeInput, mElement: kAudioObjectPropertyElementMain)
+            var streamSize: UInt32 = 0
+            return AudioObjectGetPropertyDataSize(id, &streams, 0, nil, &streamSize) == noErr && streamSize > 0
+        }
     }
 
     private static func findBestRealOutputDeviceID() -> AudioDeviceID? {

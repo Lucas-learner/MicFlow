@@ -168,9 +168,17 @@ final class Monitor: ObservableObject {
     @AppStorage("shortcutKeyName") private var shortcutKeyName = ""
     @AppStorage("menuBarPulse") var menuBarPulse = true
     @AppStorage("launchSilently") var launchSilently = false
+    @AppStorage("showMainWindowAfterPermissionSetup") private var showMainWindowAfterPermissionSetup = false
 
     var shouldOpenMainWindowOnLaunch: Bool {
-        !launchSilently || !permissionsReady || !hasShortcut
+        CommandLine.arguments.contains("--show-main-window") || showMainWindowAfterPermissionSetup
+            || !launchSilently || !permissionsReady || !hasShortcut
+    }
+
+    func mainWindowWasOpened() {
+        // Keep the request across the system's terminate-and-relaunch flow until
+        // a window has actually been presented with the new permissions.
+        if permissionsReady { showMainWindowAfterPermissionSetup = false }
     }
 
     private var shortcutMonitor: Any?
@@ -250,6 +258,7 @@ final class Monitor: ObservableObject {
     }
 
     func stopAll() {
+        audioBridge.configureRouting(bluetooth: false, preferUSB: false)
         audioBridge.stopStreaming()
         usb.stop()
         bluetooth.stop()
@@ -285,6 +294,7 @@ final class Monitor: ObservableObject {
         if usbAutoLaunch != usbLaunchEnabled { usbAutoLaunch = usbLaunchEnabled }
 
         updateConnection()
+        if !permissionsReady { showMainWindowAfterPermissionSetup = true }
     }
 
     func refreshLaunchServices() {
@@ -320,6 +330,7 @@ final class Monitor: ObservableObject {
         let url = Bundle.main.bundleURL
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
+        config.arguments = ["--show-main-window"]
         NSWorkspace.shared.openApplication(at: url, configuration: config) { _, _ in
             Task { @MainActor in NSApp.terminate(nil) }
         }
@@ -379,13 +390,16 @@ final class Monitor: ObservableObject {
 
     private func updateConnection() {
         let (desiredTransport, desiredAddress) = resolveDesiredConnection()
+        let preferUSB = source == .usb || (source == .auto && usbDevicePresent && desiredTransport != .bluetooth)
         if activeTransport == desiredTransport && activeBluetoothAddress == desiredAddress && activeTransport != nil {
+            audioBridge.configureRouting(bluetooth: desiredTransport == .bluetooth, preferUSB: preferUSB)
             return
         }
 
         if activeTransport != nil {
             stopAll()
         }
+        audioBridge.configureRouting(bluetooth: desiredTransport == .bluetooth, preferUSB: preferUSB)
         guard let desiredTransport else { return }
 
         switch desiredTransport {
@@ -419,11 +433,13 @@ final class Monitor: ObservableObject {
     }
 
     func openInputMonitoringSettings() {
+        showMainWindowAfterPermissionSetup = true
         if !USBReceiver.hasPermission { USBReceiver.requestPermission() }
         openSettings("Privacy_ListenEvent")
     }
 
     func requestShortcutPermission() {
+        showMainWindowAfterPermissionSetup = true
         if !CGPreflightPostEventAccess() { _ = CGRequestPostEventAccess() }
         if !AXIsProcessTrusted() && !CGPreflightPostEventAccess() { openSettings("Privacy_Accessibility") }
         update()
@@ -919,10 +935,11 @@ private enum MenuBarIcon {
 
 private final class AppDelegate: NSObject, NSApplicationDelegate {
     var didHandleLaunch = false
+    var pendingReopen = false
     var onReopen: (() -> Void)?
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        onReopen?()
+        if let onReopen { onReopen() } else { pendingReopen = true }
         return true
     }
 }
@@ -990,7 +1007,8 @@ struct MicFlowApp: App {
                     appDelegate.onReopen = {
                         openMainWindow(openSettingsSheet: false)
                     }
-                    if monitor.shouldOpenMainWindowOnLaunch {
+                    if monitor.shouldOpenMainWindowOnLaunch || appDelegate.pendingReopen {
+                        appDelegate.pendingReopen = false
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                             openMainWindow(openSettingsSheet: false)
                         }
@@ -1008,5 +1026,6 @@ struct MicFlowApp: App {
         if openSettingsSheet { monitor.showingSettings = true }
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
+        monitor.mainWindowWasOpened()
     }
 }

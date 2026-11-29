@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.1 (2026-11-29)
+
+- Keep USB audio on the DJI receiver's native input (such as Wireless Mic Rx); stop virtual audio in USB mode and restore the receiver when the system default is still MicFlow DJI Mic.
+- Limit Bluetooth HFP output protection to Bluetooth mode and Bluetooth devices.
+- Show the main window after permission setup and explicit relaunch, including when silent startup is enabled.
+- Clarify USB and Bluetooth input selection in both READMEs.
+
 ## v0.6.0 (2026-11-29)
 
 - Add the built-in MicFlow DJI Mic input for pure Bluetooth dictation with start/stop from the transmitter link button.

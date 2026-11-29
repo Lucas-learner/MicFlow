@@ -36,6 +36,8 @@ Requires macOS 14 or later. Audio components are included; no Homebrew or develo
 1. Download the package for your Mac from [Releases](../../releases), drag MicFlow to Applications, and open it.
 2. Follow the app to allow Accessibility. USB also needs Input Monitoring; Bluetooth needs Bluetooth permission and a paired transmitter.
 3. For Bluetooth, click **Install Microphone** beside the connection status and approve the system installation prompt. Audio will briefly stop. Select **MicFlow DJI Mic** in your dictation app, the connection row will show **Normal** when audio is streaming.
+
+For the **USB receiver**, select its native input (it may appear as **Wireless Mic Rx**) in your dictation app, or use the system default after it switches to the receiver. **MicFlow DJI Mic is only for direct Bluetooth** and receives no audio in USB mode. When switching to USB, MicFlow replaces its own virtual input as the system default with the DJI USB receiver. Inputs pinned separately inside dictation apps must be changed in those apps.
 4. Record the shortcut used by your dictation app and test it. Press the transmitter's link button to start and stop dictation.
 
 Close the window to leave MicFlow in the menu bar. If permissions have not refreshed, click **Relaunch App**.
