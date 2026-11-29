@@ -48,7 +48,25 @@ enum DecoderTest {
         precondition(feed(pressV2, time: 8) == 1)
 
         precondition(decoder.validStatuses == 8)
-        print("PASS: partial reads, idle/press across jtc268, fw 01.01.00.56, and fw 02.03.17.00, debounce, invalid checksum")
+
+        // Verify 111-byte LC3plus payload & sequence extraction alongside status bytes
+        var audioFrames = 0
+        var lastSeq: UInt8 = 0
+        var lc3Payload = [UInt8](repeating: 0, count: 125)
+        lc3Payload[6] = 0x55
+        lc3Payload[10] = 0x10
+        lc3Payload[11] = 0x00
+        lc3Payload[12] = 0x2a
+        for i in 13..<124 { lc3Payload[i] = UInt8(i) }
+        let singlePacket = [0xaa, 0x04, 0x00] + lc3Payload + [0xa5]
+        _ = decoder.receive(singlePacket, now: 9) { slice, seq in
+            precondition(slice.count == 111)
+            precondition(slice.first == 13 && slice.last == 123)
+            lastSeq = seq
+            audioFrames += 1
+        }
+        precondition(audioFrames == 1 && lastSeq == 0x2a)
+        print("PASS: partial reads, idle/press across jtc268, fw 01.01.00.56, and fw 02.03.17.00, debounce, invalid checksum, LC3 frame extraction")
     }
 
     private static func bytes(_ hex: String) -> [UInt8] {

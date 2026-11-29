@@ -7,6 +7,14 @@ struct PacketDecoder {
     private(set) var validStatuses = 0
 
     mutating func receive(_ bytes: [UInt8], now: TimeInterval) -> Int {
+        receive(bytes, now: now, onAudioFrame: nil)
+    }
+
+    mutating func receive(
+        _ bytes: [UInt8],
+        now: TimeInterval,
+        onAudioFrame: ((ArraySlice<UInt8>, UInt8) -> Void)?
+    ) -> Int {
         stream.append(contentsOf: bytes)
         var presses = 0
         while let start = stream.firstIndex(of: 0xaa) {
@@ -30,6 +38,9 @@ struct PacketDecoder {
                     if receiveStatusByte(stream[offset + 11], now: now) { presses += 1 }
                 } else {
                     status.removeAll()
+                }
+                if let onAudioFrame {
+                    onAudioFrame(stream[(offset + 13)..<(offset + 124)], stream[offset + 12])
                 }
             }
             stream.removeFirst(end + 1)

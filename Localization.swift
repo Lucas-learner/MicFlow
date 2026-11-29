@@ -57,6 +57,7 @@ struct L10n {
             ("请在 macOS 蓝牙设置中配对并连接 DJI Mic Mini", "Pair and connect DJI Mic Mini in macOS Bluetooth Settings"),
             ("已暂停监听", "Listening paused"),
             ("蓝牙录音中（结束后自动恢复配对键监听）", "Bluetooth mic recording (link button resumes after)"),
+            ("检测到外部应用占用了旧蓝牙 HFP 通道：请在语音软件中改选「MicFlow DJI Mic」", "External app opened Bluetooth HFP — select \"MicFlow DJI Mic\" in your dictation app"),
             ("等待连接", "Waiting for connection"),
         ]
         for (cn, en) in map where raw == cn { return en }
