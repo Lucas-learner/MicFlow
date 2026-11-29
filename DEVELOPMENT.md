@@ -16,9 +16,14 @@
    - USB 模式：通过 macOS 原生 `IOUSBHost` 无 root 打开 USB Interface 6（Bulk IN `0x86` / OUT `0x06`），已可实时解析 DUML v2 心跳（含 `nc_enabled`、电量、连接掩码）并可下发 `0x000f=ON`（`f6: 0x18 -> 0x98`）。但在「Mic Mini TX + Mic Mini 2 USB 接收器（`02.03.17.00`）」实机组合下，短按发射器电源键既不切换黄灯，Interface 0（全 HID）与 Interface 6（全 DUML）也均无任何变化，因此当前版本未强行提供电源键映射。
 4. **更名为 MicFlow。**
    - 应用名、可执行文件、Bundle ID（`local.lucas.micflow`）与窗口标题统一改为 `MicFlow`，启动时自动从旧版 `local.lucas.djiminishortcuts` 迁移已录制的快捷键配置。蓝牙模式不再强制要求「输入监控」权限。
+5. **攻克纯蓝牙直连 HFP 录音冲突（48 kHz LC3plus 解码 + 原生 CoreAudio 虚拟麦克风）。**
+   - 通过抓包分析 RFCOMM CH 12 的 125 字节帧，确认其内部同时携带交织状态字节（`b[6..11]`）与未加密的 **48 kHz / 5 ms / 111 字节 LC3plus 音频帧（`b[13..123]`，序列号 `b[12]`）**。
+   - 原本在纯蓝牙模式下打开系统 `DJI Mic Mini` 麦克风会拉起 16 kHz HFP eSCO，导致发射器单核 DSP 切换管线并暂停 CH 12 帧输出，从而无法在录音中再次短按配对键结束输入。
+   - 新增原生 C CoreAudio `AudioServerPlugIn` 虚拟麦克风驱动（`driver/MicFlowAudio.c`，设备名 `MicFlow DJI Mic`，声明为 48 kHz USB 传输类型以避免语音听写软件触发蓝牙降级）与 `liblc3` 实时解码桥接（`LC3Shim.c` / `BluetoothAudioBridge.swift`），彻底跳过 HFP SCO：纯蓝牙下既可获得 48 kHz 高清拾音，又可全程按配对键自由开始与结束输入。
+   - 同时增加自动防抢占保护：当 macOS 误将无扬声器的 `DJI Mic Mini` HFP 设备设为系统默认输出时自动切回真实扬声器，防止系统提示音误拉起 HFP SCO。
 
 ## 构建与授权
 
-最低系统版本为 macOS 14。使用 `bash build.sh` 构建 `build/MicFlow.app`。临时签名的应用更新或改名后，若 macOS 保留旧授权记录，请在系统设置中移除旧条目并重新添加 `build/MicFlow.app`。
+最低系统版本为 macOS 14，构建需安装 `liblc3`（`brew install liblc3`）。使用 `bash build.sh` 构建 `build/MicFlow.app`（内置 `liblc3.1.dylib` 与 `MicFlowAudio.driver`）。临时签名的应用更新或改名后，若 macOS 保留旧授权记录，请在系统设置中移除旧条目并重新添加 `build/MicFlow.app`。
 
 启动和构建方法见 [README.md](README.md)。

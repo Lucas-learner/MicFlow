@@ -26,7 +26,7 @@
 | --- | --- | --- |
 | **短按配对键触发** | ✅ 稳定（HID 消费控制） | ✅ 稳定（原生 `IOBluetooth` RFCOMM CH 12） |
 | **已验证固件** | `01.01.00.56` / `02.03.17.00` | `01.01.00.56` / `02.03.17.00` |
-| **边用 Mic Mini 录音边再次短按结束** | ✅ 完全支持（48kHz USB 音频互不冲突） | ⚠️ 硬件限制：蓝牙 HFP SCO 录音期间发射器会暂停 CH 12，录音结束后自动恢复（若把录音输入设为 Mac 内置麦则不受影响） |
+| **边用 Mic Mini 录音边再次短按结束** | ✅ 完全支持（48kHz USB 音频互不冲突） | ✅ 完全支持（安装内置 `MicFlow DJI Mic` 48kHz 虚拟麦克风，直接解码蓝牙 CH 12 LC3 音频流，绕开 HFP SCO 冲突且音质从 16kHz 提升至 48kHz） |
 | **所需 macOS 权限** | 辅助功能 + 输入监控 | 辅助功能 + 蓝牙 |
 
 ## 安装与首次使用
@@ -50,10 +50,13 @@
 
 ## 从源码构建与打包
 
-需要 macOS 14+ 与 Xcode Command Line Tools：
+需要 macOS 14+、Xcode Command Line Tools 与 `liblc3`（通过 Homebrew 安装）：
 
 ```bash
-# 仅本地构建 build/MicFlow.app
+# 安装 LC3 解码库依赖（构建时会自动打包进 MicFlow.app）
+brew install liblc3
+
+# 仅本地构建 build/MicFlow.app（含 MicFlowAudio.driver）
 bash build.sh
 
 # 运行单测 + 构建并生成 DMG / ZIP / SHA256SUMS.txt
@@ -65,6 +68,7 @@ bash release.sh
 - [saqibnizami/dji-mic-for-wispr-flow](https://github.com/saqibnizami/dji-mic-for-wispr-flow/blob/main/docs/research.md) — USB 接收器 HID 调研
 - [jtc268/dji-mic-mini-action-button](https://github.com/jtc268/dji-mic-mini-action-button) — 蓝牙 SPP `55 16` 状态帧解析参考
 - [ShadowBitBasher/DJI-Mic-Control](https://github.com/ShadowBitBasher/DJI-Mic-Control/blob/main/PROTOCOL.md) — USB Interface 6 DUML 协议文档
+- [google/liblc3](https://github.com/google/liblc3) — 蓝牙 CH 12 48kHz LC3plus 实时音频解码（Apache-2.0）
 
 ## 开源协议
 

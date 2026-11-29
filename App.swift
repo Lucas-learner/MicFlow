@@ -184,15 +184,35 @@ final class Monitor: ObservableObject {
 
     private var activeBluetoothAddress: String?
     private let selectedBluetoothKey = "bluetoothDeviceAddress"
+    let diagnostics = BluetoothDiagnostics()
+    let audioBridge = BluetoothAudioBridge()
 
     private lazy var usb = USBReceiver(
         update: { [weak self] status in self?.status = status },
         press: { [weak self] in self?.registerPresses(1) }
     )
-    private lazy var bluetooth = BluetoothReceiver(
-        update: { [weak self] status in self?.status = status },
-        press: { [weak self] count in self?.registerPresses(count) }
-    )
+    private lazy var bluetooth: BluetoothReceiver = {
+        let receiver = BluetoothReceiver(
+            update: { [weak self] status in self?.status = status },
+            press: { [weak self] count in
+                self?.diagnostics.recordPressEvent(count: count)
+                self?.registerPresses(count)
+            }
+        )
+        receiver.onRawData = { [weak self] bytes, now in
+            self?.diagnostics.recordCH12Data(bytes, now: now)
+        }
+        receiver.onLifecycle = { [weak self] event in
+            self?.diagnostics.recordChannelLifecycle(event)
+        }
+        receiver.onAudioFrame = { [weak self] lc3Slice, seq in
+            self?.audioBridge.feedLC3Frame(lc3Slice, sequence: seq)
+        }
+        receiver.onStreamingStopped = { [weak self] in
+            self?.audioBridge.stopStreaming()
+        }
+        return receiver
+    }()
 
     init() {
         migrateLegacyPreferencesIfNeeded()
@@ -238,10 +258,28 @@ final class Monitor: ObservableObject {
     }
 
     func stopAll() {
+        diagnostics.stopAndSave()
+        audioBridge.stopStreaming()
         usb.stop()
         bluetooth.stop()
         activeTransport = nil
         activeBluetoothAddress = nil
+    }
+
+    func startBluetoothDiagnostics() {
+        let paired = BluetoothReceiver.pairedDevices()
+        if bluetoothDevices != paired { bluetoothDevices = paired }
+        let address = activeBluetoothAddress
+            ?? preferredConnectedBluetoothAddress()
+            ?? (selectedBluetoothAddress.isEmpty ? nil : selectedBluetoothAddress)
+            ?? paired.first?.address
+            ?? ""
+        let name = paired.first(where: { $0.address == address })?.name ?? "DJI Mic Mini"
+        diagnostics.start(address: address, name: name, durationSeconds: 15)
+    }
+
+    func stopBluetoothDiagnostics() {
+        diagnostics.stopAndSave()
     }
 
     func update(refreshLoginStatus: Bool = false) {
@@ -641,6 +679,20 @@ private struct SettingsSheet: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                Section(l.t("蓝牙高级工具", "Bluetooth Advanced")) {
+                    BluetoothDiagnosticsRow(monitor: monitor, diagnostics: monitor.diagnostics)
+                    if monitor.audioBridge.isDriverInstalled {
+                        HStack {
+                            Text(l.t("虚拟麦克风驱动（MicFlowAudio.driver）", "Virtual Mic Driver (MicFlowAudio.driver)"))
+                                .font(.callout)
+                            Spacer()
+                            Button(l.t("卸载驱动", "Uninstall Driver"), role: .destructive) {
+                                monitor.audioBridge.uninstallDriver()
+                            }
+                            .controlSize(.small)
+                        }
+                    }
+                }
             }
             .formStyle(.grouped)
 
@@ -657,7 +709,7 @@ private struct SettingsSheet: View {
             .padding(.vertical, 12)
             .background(.bar)
         }
-        .frame(width: 490, height: 480)
+        .frame(width: 490, height: 540)
     }
 
     private func permissionRow(number: Int, title: String, detail: String,
@@ -733,10 +785,13 @@ private struct MainView: View {
                     }
                 }
                 Text(monitor.localizedStatus).foregroundStyle(.secondary)
+                if monitor.source != .usb {
+                    BluetoothVirtualMicCard(monitor: monitor, audioBridge: monitor.audioBridge)
+                }
                 if monitor.source == .bluetooth || monitor.activeTransport == .bluetooth {
                     Text(l.t(
-                        "提示：使用蓝牙麦克风录音期间，发射器硬件会暂停上报配对键，录音结束后自动恢复。如需录音过程中再次短按结束，建议使用 USB 接收器，或将语音输入设备设为 Mac 内置麦克风。",
-                        "Note: While recording via Bluetooth mic (HFP SCO), the transmitter pauses link-button reports and resumes automatically afterward. For mid-recording stop presses, use the USB receiver or Mac's built-in mic."
+                        "提示：在语音输入工具中将麦克风设为「MicFlow DJI Mic」（声音源即你的大疆发射器），即可纯蓝牙 48 kHz 收音且按配对键开始/结束零冲突。",
+                        "Tip: Select \"MicFlow DJI Mic\" in your dictation app (powered by your DJI transmitter's 48 kHz LC3 stream) for zero-conflict start/stop."
                     ))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -788,7 +843,7 @@ private struct MainView: View {
             }
             .background(.bar)
         }
-        .frame(minWidth: 480, minHeight: 310)
+        .frame(minWidth: 480, minHeight: 390)
         .sheet(isPresented: $monitor.showingSettings) {
             SettingsSheet(monitor: monitor)
         }
@@ -797,6 +852,121 @@ private struct MainView: View {
             if phase == .active { monitor.update() }
             else { monitor.cancelShortcutRecording() }
         }
+    }
+}
+
+private struct BluetoothVirtualMicCard: View {
+    @ObservedObject var monitor: Monitor
+    @ObservedObject var audioBridge: BluetoothAudioBridge
+
+    var body: some View {
+        let l = monitor.l10n
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: audioBridge.isDriverInstalled ? "waveform.circle.fill" : "mic.badge.plus")
+                    .foregroundStyle(audioBridge.isDriverInstalled ? Color.green : Color.accentColor)
+                    .font(.title3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(l.t("蓝牙无冲突虚拟麦克风（48 kHz）", "Zero-Conflict Bluetooth Mic (48 kHz)"))
+                        .font(.callout.weight(.medium))
+                    Text(audioBridge.isDriverInstalled
+                         ? (audioBridge.isStreaming
+                            ? l.t("实时解码大疆发射器音频 → MicFlow DJI Mic", "Live 48 kHz DJI TX stream → MicFlow DJI Mic")
+                            : l.t("驱动已就绪：连接蓝牙后自动推送 48 kHz 音频", "Driver ready — streams 48 kHz audio when Bluetooth connects"))
+                         : (audioBridge.driverNeedsUpdate
+                            ? l.t("发现新版驱动：升级为「MicFlow DJI Mic」避免语音软件自动降级回电脑内置麦", "Driver update available: upgrade to MicFlow DJI Mic to prevent app fallback to built-in mic")
+                            : l.t("跳过蓝牙 HFP 冲突，按配对键开始/结束录音互不干扰", "Bypasses HFP SCO conflict so link-button start/stop always works")))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                if audioBridge.isDriverInstalled {
+                    if audioBridge.isVirtualMicDefaultInput {
+                        Label(l.t("默认输入", "Default Mic"), systemImage: "checkmark.circle.fill")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.green)
+                    } else {
+                        Button(l.t("设为默认麦克风", "Set as Default Mic")) {
+                            audioBridge.setAsDefaultInput()
+                        }
+                        .controlSize(.small)
+                    }
+                } else {
+                    Button(audioBridge.driverNeedsUpdate
+                           ? l.t("更新虚拟麦克风驱动", "Update Virtual Mic")
+                           : l.t("安装虚拟麦克风", "Install Virtual Mic")) {
+                        audioBridge.installDriver()
+                    }
+                    .controlSize(.small)
+                    .buttonStyle(.borderedProminent)
+                }
+            }
+
+            if audioBridge.isDriverInstalled {
+                HStack(spacing: 8) {
+                    Text(l.t("实时电平", "Level"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule()
+                                .fill(Color.secondary.opacity(0.18))
+                            Capsule()
+                                .fill(audioBridge.isStreaming ? Color.green : Color.secondary.opacity(0.35))
+                                .frame(width: max(4, geo.size.width * CGFloat(audioBridge.inputLevel)))
+                                .animation(.linear(duration: 0.08), value: audioBridge.inputLevel)
+                        }
+                    }
+                    .frame(height: 6)
+                }
+            }
+
+            if !audioBridge.driverStatusMessage.isEmpty {
+                Text(audioBridge.driverStatusMessage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+private struct BluetoothDiagnosticsRow: View {
+    @ObservedObject var monitor: Monitor
+    @ObservedObject var diagnostics: BluetoothDiagnostics
+
+    var body: some View {
+        let l = monitor.l10n
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                if diagnostics.isRunning {
+                    Button(l.t("提前结束并保存（\(diagnostics.remainingSeconds)s）", "Stop & Save (\(diagnostics.remainingSeconds)s)")) {
+                        monitor.stopBluetoothDiagnostics()
+                    }
+                    .controlSize(.small)
+                } else {
+                    Button(l.t("蓝牙协议诊断抓包（15s）", "Run BT Protocol Diagnostics (15s)")) {
+                        monitor.startBluetoothDiagnostics()
+                    }
+                    .controlSize(.small)
+                }
+                if diagnostics.lastOutputDirectory != nil && !diagnostics.isRunning {
+                    Button(l.t("打开诊断目录", "Open Report Folder")) {
+                        diagnostics.openLastOutputDirectory()
+                    }
+                    .controlSize(.small)
+                }
+            }
+            if !diagnostics.statusMessage.isEmpty {
+                Text(diagnostics.statusMessage)
+                    .font(.caption)
+                    .foregroundStyle(diagnostics.isRunning ? .primary : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.top, 2)
     }
 }
 
@@ -931,7 +1101,7 @@ struct MicFlowApp: App {
         Window("MicFlow", id: "main") {
             MainView(monitor: monitor)
         }
-        .defaultSize(width: 500, height: 340)
+        .defaultSize(width: 500, height: 430)
     }
 
     private func openMainWindow(openSettingsSheet: Bool) {
