@@ -1,3 +1,4 @@
 build/
+website/dist/
 .DS_Store
 *.swp

@@ -1,53 +1,64 @@
 <p align="center">
-  <img src="assets/banner.png" alt="MicFlow — Wireless mic button to macOS shortcut" width="760">
+  <img src="assets/github-banner.png" alt="MicFlow — Press your DJI Mic Mini. Start dictating on macOS." width="1200">
 </p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <strong>English</strong>
+  <a href="https://github.com/Lucas-learner/MicFlow/releases/latest"><img src="https://img.shields.io/github/v/release/Lucas-learner/MicFlow?label=Release&color=10C86B&labelColor=131519" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-131519?style=flat&logo=apple&logoColor=white" alt="macOS 14+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-131519?style=flat" alt="MIT License"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="https://micflow.zhang.sarl">Website</a> · <a href="https://github.com/Lucas-learner/MicFlow/releases/latest">Download Latest</a>
 </p>
 
 <p align="center">
   Turn the physical link button on your <strong>DJI Mic Mini</strong> transmitter into any global macOS shortcut.<br>
-  No Karabiner · No kernel extensions · Native menu bar app · Supports both <strong>USB Receiver</strong> and <strong>Direct Bluetooth</strong>.
+  USB receiver and direct Bluetooth support. Free, open source, and entirely local.
 </p>
 
 ---
 
 ## Features
 
-- **Auto-Switching Dual Transport**: Defaults to **Auto (USB First)** — uses the DJI USB receiver when plugged in and seamlessly falls back to a paired Bluetooth transmitter.
-- **Flexible Shortcut Recording**: Record single keys, modifier chords (e.g. `⌘ + ⇧ + Space`), or **standalone modifier keys** (e.g. Right Option, Fn) — ideal for Wispr Flow, Typeless, Raycast, and dictation apps.
-- **100% Native & Zero Dependencies**: Written in Swift / SwiftUI using native `IOKit`, `IOBluetooth`, `CoreAudio`, and `ServiceManagement`. No Karabiner-Elements or DriverKit approval required.
-- **Thoughtful Menu Bar Experience**: Opens the main window on launch for quick setup, stays in the menu bar when closed; optional **Launch at Login**, **Start Silently**, **USB Plug-In Auto-Launch** (zero-resident `launchd` XPC trigger), **menu bar pulse feedback**, and live **English / Chinese** switching.
+- **USB & Bluetooth, auto-switched**: Uses the DJI USB receiver whenever plugged in and seamlessly falls back to a paired Bluetooth transmitter. Start and stop dictation with the same link button in either mode.
+- **Record any shortcut**: Map single keys, combos such as `⌘ + ⇧ + Space`, or standalone modifiers like Right Option and Fn.
+- **Lightweight, native, and out of your way**: No Karabiner-Elements, DriverKit system extensions, or third-party runtimes. Lives quietly in the menu bar with Launch at Login, silent startup, USB plug-in auto-launch, and English / Chinese switching.
 
-## USB Receiver vs. Direct Bluetooth
+Works with **Wispr Flow · Typeless · Raycast · macOS Dictation · Any shortcut-driven app**.
+
+## Two Ways to Connect
 
 | Capability | USB Receiver (Recommended) | Direct Bluetooth |
 | --- | --- | --- |
-| **Link Button Short-Press** | ✅ Reliable (USB HID Consumer Control) | ✅ Reliable (Native `IOBluetooth` RFCOMM CH 12) |
-| **Tested Firmware** | `01.01.00.56` / `02.03.17.00` | `01.01.00.56` / `02.03.17.00` |
-| **Mid-Recording Stop Press** | ✅ Full support (48kHz USB Audio + HID) | ✅ With the included **MicFlow DJI Mic** microphone |
-| **macOS Permissions** | Accessibility + Input Monitoring | Accessibility + Bluetooth |
+| **Link button trigger** | Fast, rock-solid plug-and-play | Connects directly to your paired transmitter |
+| **Mid-recording stop press** | Full support with native receiver audio | Supported via the built-in `MicFlow DJI Mic` |
+| **Input in your dictation app** | Native receiver input, often `Wireless Mic Rx` | `MicFlow DJI Mic` |
+| **Required permissions** | Accessibility + Input Monitoring | Accessibility + Bluetooth |
+| **Best for** | Everyday desk setups with zero fuss | Working on the go without carrying a receiver |
 
-## Installation
+Verified on DJI Mic Mini firmware `01.01.00.56` and `02.03.17.00`.
 
-Requires macOS 14 or later. Audio components are included; no Homebrew or development tools are needed.
+## Up and Running in a Minute
 
-1. Download the package for your Mac from [Releases](../../releases), drag MicFlow to Applications, and open it.
-2. Follow the app to allow Accessibility. USB also needs Input Monitoring; Bluetooth needs Bluetooth permission and a paired transmitter.
-3. For Bluetooth, click **Install Microphone** beside the connection status and approve the system installation prompt. Audio will briefly stop. Select **MicFlow DJI Mic** in your dictation app, the connection row will show **Normal** when audio is streaming.
+Requires **macOS 14 (Sonoma) or later**. All audio components are included; no Homebrew or development tools are needed.
 
-For the **USB receiver**, select its native input (it may appear as **Wireless Mic Rx**) in your dictation app, or use the system default after it switches to the receiver. **MicFlow DJI Mic is only for direct Bluetooth** and receives no audio in USB mode. When switching to USB, MicFlow replaces its own virtual input as the system default with the DJI USB receiver. Inputs pinned separately inside dictation apps must be changed in those apps.
-4. Record the shortcut used by your dictation app and test it. Press the transmitter's link button to start and stop dictation.
+1. **Download & Install**: Open [Releases](https://github.com/Lucas-learner/MicFlow/releases/latest), choose `arm64` for Apple Silicon or `x86_64` for Intel. Open the `.dmg`, drag `MicFlow.app` into Applications, and launch it.
+2. **Grant Permissions**: Allow Accessibility so MicFlow can send shortcuts. USB also requires Input Monitoring; direct Bluetooth requires Bluetooth access and a transmitter paired in macOS Bluetooth settings.
+3. **Choose the Right Microphone**:
+   - **USB receiver**: Select its native input (often `Wireless Mic Rx`) in your dictation app. `MicFlow DJI Mic` does not receive audio in USB mode.
+   - **Direct Bluetooth**: Click **Install Microphone** beside the connection status and approve the system prompt once. Audio will briefly stop during installation. Then select `MicFlow DJI Mic` in your dictation app. The connection row shows **Normal** when audio is streaming.
+4. **Record & Speak**: Record the shortcut used by your dictation app and test it. Short-press the transmitter's link button to start and stop dictation.
 
-Close the window to leave MicFlow in the menu bar. If permissions have not refreshed, click **Relaunch App**.
+Close the window to leave MicFlow in the menu bar. If updated permissions have not taken effect, click **Relaunch App**.
 
-### If macOS blocks the first launch
+<details>
+<summary><strong>Blocked by macOS on first launch?</strong></summary>
 
-Current unnotarized builds, including test builds, may require an extra step:
+Unnotarized builds, including test builds, may require an extra step:
 
-- **Unidentified developer / Apple cannot check for malicious software**: try opening the app once, then go to **System Settings → Privacy & Security → Open Anyway** beside the MicFlow notice and confirm. See [Apple’s instructions](https://support.apple.com/en-us/102445).
-- **App is damaged and cannot be opened**: download it again from this project’s Releases and verify the published SHA256 checksum. If the download is intact and trusted but the warning persists, run:
+- **Unidentified developer / Apple cannot check for malicious software**: Try opening the app once, then go to **System Settings → Privacy & Security → Open Anyway** beside the MicFlow notice. See [Apple’s instructions](https://support.apple.com/en-us/102445).
+- **App is damaged and cannot be opened**: Download it again from this project’s Releases and verify the published SHA256 checksum. If the download is intact and trusted, run:
 
   ```bash
   xattr -cr /Applications/MicFlow.app
@@ -57,14 +68,19 @@ Current unnotarized builds, including test builds, may require an extra step:
 
 Public releases require signing and notarization; local test packages may still show these warnings.
 
+</details>
 
-## Build & Release from Source
+## Why the Link Button Instead of Power?
 
-Requires macOS 14+ and Xcode Command Line Tools. Pinned codec sources are included; Homebrew is not required.
+Hardware testing on firmware `01.01.00.56` and `02.03.17.00` found that short-pressing the power button does not report an event to macOS, so MicFlow currently maps the link button only. See [DEVELOPMENT.md](DEVELOPMENT.md) for the complete Bluetooth, USB HID, and audio research notes.
+
+## Build from Source
+
+Requires macOS 14+ and Xcode Command Line Tools. Pinned LC3 sources are included; Homebrew is not required.
 
 ```bash
-bash build.sh
-bash tests/run.sh
+bash build.sh       # Local build with ad-hoc signing
+bash tests/run.sh   # Decoder and audio codec tests
 ```
 
 Public releases require a Developer ID Application identity and an existing notarytool keychain profile:
@@ -75,15 +91,19 @@ SIGN_IDENTITY="Developer ID Application: …" NOTARY_PROFILE="…" bash release.
 
 The release script validates dependencies, signs, notarizes, and staples artifacts. `ALLOW_UNSIGNED_RELEASE=1 bash release.sh` is available only for local packaging checks; those artifacts must not be published. See [DEVELOPMENT.md](DEVELOPMENT.md).
 
-## Protocol Credits
+## Credits & References
 
 Thanks to [@theonlin0725](https://github.com/theonlin0725) for the Bluetooth audio and virtual microphone implementation in [PR #1](https://github.com/Lucas-learner/MicFlow/pull/1).
 
-- [saqibnizami/dji-mic-for-wispr-flow](https://github.com/saqibnizami/dji-mic-for-wispr-flow/blob/main/docs/research.md)
-- [jtc268/dji-mic-mini-action-button](https://github.com/jtc268/dji-mic-mini-action-button)
-- [ShadowBitBasher/DJI-Mic-Control](https://github.com/ShadowBitBasher/DJI-Mic-Control/blob/main/PROTOCOL.md)
-- [google/liblc3](https://github.com/google/liblc3) — 48 kHz LC3plus decoding for Bluetooth RFCOMM CH 12 (Apache-2.0)
+- [saqibnizami/dji-mic-for-wispr-flow](https://github.com/saqibnizami/dji-mic-for-wispr-flow/blob/main/docs/research.md) — USB receiver HID research
+- [jtc268/dji-mic-mini-action-button](https://github.com/jtc268/dji-mic-mini-action-button) — Bluetooth SPP status-frame parsing
+- [ShadowBitBasher/DJI-Mic-Control](https://github.com/ShadowBitBasher/DJI-Mic-Control/blob/main/PROTOCOL.md) — USB DUML protocol documentation
+- [google/liblc3](https://github.com/google/liblc3) — 48 kHz LC3plus real-time audio decoding (Apache-2.0)
 
 ## License
 
 [MIT License](LICENSE). Bundled liblc3 is licensed under [Apache-2.0](vendor/liblc3/LICENSE).
+
+<p align="center">
+  <sub><a href="https://micflow.zhang.sarl">Website</a> · <a href="https://github.com/Lucas-learner/MicFlow/releases">Releases</a> · <a href="CHANGELOG.md">Changelog</a> · Feedback welcome on GitHub</sub>
+</p>

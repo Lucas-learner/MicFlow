@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a0b0d">
+  <title>MicFlow — 把 DJI Mic Mini 变成 macOS 语音快捷键</title>
+  <meta name="description" content="把 DJI Mic Mini 发射器上的物理配对键，变成任意 macOS 全局快捷键。支持 USB 接收器与蓝牙直连，轻巧常驻菜单栏，开箱即用。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="MicFlow — 把 DJI Mic Mini 变成 macOS 语音快捷键">
+  <meta property="og:description" content="按一下麦克风，直接开始语音输入。支持 USB 接收器与蓝牙直连，免费开源。">
+  <meta property="og:url" content="https://micflow.zhang.sarl">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="dji-mark" viewBox="0 0 24 24"><path d="M19.2 7.8a716.856 716.856 0 0 0-1.232 4.63c-.202.772-.401 1.544-.634 2.308-.226.743-.504 1.535-.91 2.21-.422.703-.969 1.253-1.726 1.604-.3.137-.615.24-.939.306-.46.09-.926.146-1.394.165-1.163.065-3.628.056-4.79.056l.713-2.64c.539 0 1.078.002 1.617-.013.52-.014 1.092-.042 1.605-.163.56-.133.984-.36 1.355-.817.337-.416.564-.935.75-1.424.34-.893.688-2.173.934-3.093.277-1.041.544-2.085.812-3.129zm4.8 0-2.072 7.68h-3.84l2.073-7.68ZM11.339 4.92h3.84c-.403 1.5-.805 2.999-1.212 4.496-.283 1.044-.565 2.088-.872 3.124-.135.452-.269.903-.445 1.342-.141.352-.3.666-.591.93a1.908 1.908 0 0 1-.734.405c-.356.112-.717.154-1.085.184-.53.043-1.06.054-1.591.063-1.991.02-3.983.02-5.974-.001a21.408 21.408 0 0 1-.954-.034 5.319 5.319 0 0 1-.632-.07 1.851 1.851 0 0 1-.412-.119c-.44-.192-.664-.575-.677-1.043 0-.263.032-.525.093-.78.076-.367.171-.728.265-1.09.179-.691.506-1.966.762-2.638.2-.526.464-1.05.966-1.382.28-.186.576-.285.901-.35.241-.05.483-.075.728-.093.41-.03.82-.04 1.23-.047.582-.01 1.165-.013 1.748-.015L8.148 7.8h1.454l-.518 1.92c-.864 0-1.728-.002-2.593.003-.252.001-.504 0-.756.016a.968.968 0 0 0-.264.042c-.113.04-.17.11-.22.213-.073.15-.115.31-.162.468a84.804 84.804 0 0 0-.503 1.857c-.035.14-.07.28-.1.42-.022.099-.04.197-.05.298-.01.11-.014.242.053.345.068.103.182.127.29.143.12.018.241.021.363.025.199.006.398.007.597.008.544.003 1.089.003 1.633 0 .25-.002.501-.004.752-.014.173-.007.343-.013.513-.054.13-.031.23-.08.318-.186.056-.071.1-.15.133-.235.088-.209.15-.425.213-.641.245-.83.466-1.665.692-2.499l.675-2.503.67-2.505h3.84z"/></symbol>
+    </defs>
+  </svg>
+  <a class="skip-link" href="#main" data-i18n="skip">跳到主要内容</a>
+  <div class="page-glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <nav class="nav container" aria-label="主导航" data-i18n-aria="mainNav">
+      <a class="brand" href="#top" aria-label="MicFlow 首页">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <rect width="40" height="40" rx="11" fill="#1a1a1a"/>
+          <rect x=".5" y=".5" width="39" height="39" rx="10.5" fill="none" stroke="rgba(255,255,255,.09)"/>
+          <circle class="brand-led" cx="9" cy="20" r="2.5" fill="#10c86b"/>
+          <g class="brand-bars" fill="#f5f6f8" transform="translate(-1 0) skewX(-12)">
+            <rect x="19" y="14" width="3.5" height="12" rx="1.75"/>
+            <rect x="25.5" y="9.5" width="3.5" height="21" rx="1.75"/>
+            <rect x="32" y="14" width="3.5" height="12" rx="1.75"/>
+          </g>
+        </svg>
+        <span>MicFlow</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features" data-i18n="navFeatures">特点</a>
+        <a href="#modes" data-i18n="navModes">连接方式</a>
+        <a href="#quick-start" data-i18n="navQuickStart">快速上手</a>
+        <a href="#faq" data-i18n="navFaq">常见问题</a>
+      </div>
+      <div class="nav-actions">
+        <button class="language-toggle" id="language-toggle" type="button" aria-label="Switch to English">
+          <span class="language-current" data-language="zh">中</span><span class="language-divider">/</span><span data-language="en">EN</span>
+        </button>
+        <a class="icon-button nav-github" href="https://github.com/Lucas-learner/MicFlow" target="_blank" rel="noreferrer" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .7a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2.23c-3.22.7-3.9-1.37-3.9-1.37-.52-1.34-1.28-1.7-1.28-1.7-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.74-1.55-2.57-.29-5.27-1.28-5.27-5.72 0-1.26.45-2.3 1.19-3.11-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.19a11 11 0 0 1 5.78 0c2.2-1.5 3.17-1.19 3.17-1.19.63 1.59.23 2.77.11 3.06.74.81 1.19 1.85 1.19 3.11 0 4.45-2.71 5.42-5.29 5.71.42.36.79 1.06.79 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7Z"/></svg>
+        </a>
+        <a class="button button-small button-primary js-download" href="https://github.com/Lucas-learner/MicFlow/releases/latest">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m0 0 4-4m-4 4L6 8M3 14v3h14v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span data-i18n="downloadShort">下载 macOS 版</span>
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero container" id="top">
+      <div class="hero-copy">
+        <div class="release-badge"><span class="status-dot"></span><span>macOS 14+ · <span data-i18n="freeOpen">免费开源</span> · <span class="js-version">v0.6.1</span></span></div>
+        <h1><span data-i18n="heroTitleA">按一下麦克风，</span><span class="hero-title-accent" data-i18n="heroTitleB">直接开始语音输入</span></h1>
+        <p class="hero-subtitle" data-i18n="heroSubtitle">把 DJI Mic Mini 发射器上的物理配对键，变成任意 macOS 全局快捷键。支持 USB 接收器与蓝牙直连，轻巧常驻菜单栏，开箱即用。</p>
+        <div class="hero-actions">
+          <div class="primary-download-wrap">
+            <a class="button button-primary button-large js-download" href="https://github.com/Lucas-learner/MicFlow/releases/latest">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m0 0 4-4m-4 4L6 8M3 14v3h14v-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span data-i18n="downloadLong">下载 macOS 版</span>
+              <span class="button-note" data-i18n="downloadNote">.dmg · 自动获取最新正式版</span>
+            </a>
+            <a class="release-options" id="release-options" href="https://github.com/Lucas-learner/MicFlow/releases/latest" target="_blank" rel="noreferrer" hidden data-i18n="allInstallers">查看全部安装包</a>
+          </div>
+          <a class="button button-secondary button-large" href="https://github.com/Lucas-learner/MicFlow" target="_blank" rel="noreferrer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .7a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2.23c-3.22.7-3.9-1.37-3.9-1.37-.52-1.34-1.28-1.7-1.28-1.7-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.74-1.55-2.57-.29-5.27-1.28-5.27-5.72 0-1.26.45-2.3 1.19-3.11-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.19a11 11 0 0 1 5.78 0c2.2-1.5 3.17-1.19 3.17-1.19.63 1.59.23 2.77.11 3.06.74.81 1.19 1.85 1.19 3.11 0 4.45-2.71 5.42-5.29 5.71.42.36.79 1.06.79 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7Z"/></svg>
+            <span data-i18n="viewGithub">前往 GitHub</span>
+          </a>
+        </div>
+        <p class="hero-footnote"><span class="tiny-check">✓</span><span data-i18n="heroFootnote">专为 DJI Mic Mini 打造 · 免费开源（MIT）</span></p>
+      </div>
+
+      <div class="demo-shell" id="demo" data-mode="usb">
+        <div class="demo-glow" aria-hidden="true"></div>
+        <div class="demo-card">
+          <div class="demo-topline"><span data-i18n="interactiveDemo">交互式体验</span><span class="demo-live"><i></i>LIVE DEMO</span></div>
+          <div class="menu-bar">
+            <div class="menu-left"><span class="menu-app">MicFlow</span><span data-i18n="menuFile">文件</span><span data-i18n="menuEdit">编辑</span></div>
+            <div class="menu-right">
+              <div class="menu-micflow" aria-hidden="true">
+                <svg class="mini-brand" viewBox="0 0 28 20"><circle cx="3" cy="10" r="2" fill="#10c86b"/><g fill="currentColor" transform="skewX(-12)"><rect x="10" y="6" width="2.5" height="8" rx="1.25"/><rect x="15" y="2" width="2.5" height="16" rx="1.25"/><rect x="20" y="6" width="2.5" height="8" rx="1.25"/></g></svg>
+              </div>
+              <button class="menu-control mode-toggle" type="button" data-i18n-title="switchMode" title="切换连接模式"><span class="status-dot"></span><span class="mode-label">USB 接收器</span></button>
+              <button class="menu-control shortcut-toggle" type="button" data-i18n-title="switchShortcut" title="切换快捷键"><kbd class="shortcut-label">右 Option</kbd></button>
+            </div>
+          </div>
+
+          <div class="device-stage">
+            <div class="stage-ring stage-ring-one" aria-hidden="true"></div>
+            <div class="stage-ring stage-ring-two" aria-hidden="true"></div>
+            <div class="transmitter-wrap">
+              <svg class="transmitter-art" viewBox="0 0 350 300" aria-hidden="true">
+                <defs>
+                  <linearGradient id="tx-front-gradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#515557"/><stop offset=".22" stop-color="#303436"/><stop offset=".66" stop-color="#191c1d"/><stop offset="1" stop-color="#0e1011"/></linearGradient>
+                  <linearGradient id="tx-edge-gradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#383c3e"/><stop offset=".48" stop-color="#191c1d"/><stop offset="1" stop-color="#07090a"/></linearGradient>
+                  <radialGradient id="tx-sheen" cx="12%" cy="4%" r="95%"><stop stop-color="#fff" stop-opacity=".12"/><stop offset=".42" stop-color="#fff" stop-opacity=".015"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+                  <filter id="tx-shadow" x="-50%" y="-50%" width="220%" height="230%"><feDropShadow dx="4" dy="23" stdDeviation="17" flood-color="#000" flood-opacity=".68"/></filter>
+                  <filter id="tx-noise"><feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves="3" seed="12"/><feColorMatrix type="saturate" values="0"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+                </defs>
+                <g class="transmitter-model" transform="translate(66 24) scale(.9)" filter="url(#tx-shadow)">
+                  <g transform="matrix(1 .055 -.095 .94 0 20)">
+                    <rect x="20" y="-20" width="246" height="246" rx="52" fill="url(#tx-edge-gradient)"/>
+                    <rect x="-12" y="53" width="18" height="61" rx="7" fill="url(#tx-edge-gradient)" stroke="#606668"/>
+                    <rect x="-8" y="62" width="4" height="39" rx="2" fill="#8c9293" opacity=".35"/>
+                    <rect class="tx-surface" width="246" height="246" rx="51" fill="url(#tx-front-gradient)" stroke="#62686a" stroke-opacity=".65"/>
+                    <rect width="246" height="246" rx="51" fill="url(#tx-sheen)"/>
+                    <rect width="246" height="246" rx="51" filter="url(#tx-noise)" opacity=".035" style="mix-blend-mode:soft-light"/>
+                    <path d="M25 40Q34 15 62 13h121" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.6" stroke-linecap="round"/>
+                    <use href="#dji-mark" x="69" y="68" width="108" height="108" fill="#e0e2e1"/>
+                    <g fill="#090b0c" stroke="#555b5c" stroke-opacity=".35"><ellipse cx="111" cy="-10" rx="3.2" ry="5"/><ellipse cx="127" cy="-10" rx="3.2" ry="5"/><ellipse cx="143" cy="-10" rx="3.2" ry="5"/><ellipse cx="159" cy="-10" rx="3.2" ry="5"/><ellipse cx="175" cy="-10" rx="3.2" ry="5"/></g>
+                  </g>
+                </g>
+                <g class="pair-callout" fill="none">
+                  <path d="M52 77v12l10 19" stroke="#10c86b" stroke-opacity=".6"/>
+                  <circle cx="62" cy="108" r="2.5" fill="#10c86b" stroke="none"/>
+                  <text x="8" y="48" fill="#10c86b" stroke="none" font-size="10" font-weight="600" data-i18n="pairKey">配对键</text>
+                  <text x="8" y="68" fill="#8c939d" stroke="none" font-size="9" data-i18n="clickToTry">点击体验按一下</text>
+                </g>
+              </svg>
+              <button class="pair-button" id="pair-button" type="button" aria-pressed="false" data-i18n-aria="pairButton" aria-label="短按配对键，体验语音输入"><span></span></button>
+            </div>
+          </div>
+
+          <div class="voice-link" aria-hidden="true"><span></span><i></i><i></i><i></i><i></i><i></i><span></span></div>
+          <div class="voice-status" id="voice-status" role="status" aria-live="polite">
+            <span class="voice-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 9a6 6 0 0 0 12 0M10 15v3m-3 0h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+            <span class="voice-status-text" id="voice-status-text">待机：短按配对键开始说话</span>
+            <span class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+          <p class="connection-note" id="connection-note">USB 优先 · 拔掉自动切换到蓝牙</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="works container" aria-labelledby="works-title">
+      <p id="works-title" data-i18n="worksTitle">完美搭配你常用的语音输入与效率工具</p>
+      <div class="works-list">
+        <span><i class="app-icon">W</i>Wispr Flow</span>
+        <span><i class="app-icon">T</i>Typeless</span>
+        <span><i class="app-icon raycast-icon">R</i>Raycast</span>
+        <span><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 9a6 6 0 0 0 12 0M10 15v3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span data-i18n="dictation">macOS 听写</span></span>
+        <span><i class="app-icon command-icon">⌘</i><span data-i18n="anyShortcut">任意支持快捷键的应用</span></span>
+      </div>
+    </section>
+
+    <section class="section container" id="features">
+      <div class="section-heading">
+        <p class="eyebrow">WHY MICFLOW</p>
+        <h2 data-i18n="featuresHeading">一个按键，串起整个工作流</h2>
+        <p data-i18n="featuresIntro">不改变自己，也不改变你习惯用的工具。</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <div class="feature-top"><div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v12a3 3 0 0 1-6 0V3Zm3 12v6m-4 0h8M6 8H4a2 2 0 0 0-2 2v1a4 4 0 0 0 4 4m12-7h2a2 2 0 0 1 2 2v1a4 4 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="card-number">01</span></div>
+          <h3 data-i18n="feature1Title">插上走 USB，拔掉切蓝牙</h3>
+          <p data-i18n="feature1Body">默认优先使用 DJI USB 接收器；外出没带接收器时，自动无缝切换为蓝牙直连。无论哪种方式，都能稳稳按一下开始、再按一下结束。</p>
+          <div class="feature-tags"><span>USB</span><span>Bluetooth</span><span data-i18n="autoSwitch">自动切换</span></div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h4M7 16h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><span class="card-number">02</span></div>
+          <h3 data-i18n="feature2Title">怎么顺手，就怎么录</h3>
+          <p data-i18n="feature2Body">支持单键、组合键（如 ⌘ + ⇧ + Space），也支持右 Option、Fn 等常用触发键，完美贴合主流语音输入工具。</p>
+          <div class="key-row"><kbd>⌘</kbd><span>+</span><kbd>⇧</kbd><span>+</span><kbd>Space</kbd><span class="key-or" data-i18n="or">或</span><kbd>Fn</kbd></div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="13" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 10V8m0 7v2m3-4h2m-7 0H8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div><span class="card-number">03</span></div>
+          <h3 data-i18n="feature3Title">开箱即用，不打扰你的工作流</h3>
+          <p data-i18n="feature3Body">无需额外安装改键工具或复杂组件。配好后关掉窗口即可静默常驻菜单栏，还支持开机自启、插入 USB 自动启动与中英文切换。</p>
+          <div class="quiet-status"><span class="status-dot"></span><span data-i18n="menuBarReady">菜单栏已就绪</span><span class="quiet-lines">···</span></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section container" id="modes">
+      <div class="section-heading section-heading-row">
+        <div><p class="eyebrow" data-i18n="modesEyebrow">连接方式</p><h2 data-i18n="modesHeading">两种连接方式，按你的桌面习惯选</h2></div>
+        <p data-i18n="modesIntro">无需二选一，MicFlow 会替你自动衔接。</p>
+      </div>
+      <div class="modes-grid">
+        <article class="mode-card recommended">
+          <div class="recommended-badge"><span class="status-dot"></span><span data-i18n="recommended">推荐</span></div>
+          <div class="mode-visual usb-visual" aria-hidden="true">
+            <svg class="receiver-art" viewBox="0 0 390 165">
+              <defs>
+                <linearGradient id="rx-body-gradient" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7b8284"/><stop offset=".2" stop-color="#555d60"/><stop offset=".78" stop-color="#303639"/><stop offset="1" stop-color="#222729"/></linearGradient>
+                <linearGradient id="rx-glass-gradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c3cbca" stop-opacity=".2"/><stop offset="1" stop-color="#151a1c" stop-opacity=".58"/></linearGradient>
+                <linearGradient id="rx-silver-gradient" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#858b8d"/><stop offset=".18" stop-color="#e2e5e4"/><stop offset=".48" stop-color="#aab0b1"/><stop offset=".75" stop-color="#f0f1f0"/><stop offset="1" stop-color="#858b8d"/></linearGradient>
+                <filter id="rx-shadow" x="-40%" y="-60%" width="190%" height="240%"><feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#000" flood-opacity=".5"/></filter>
+              </defs>
+              <g transform="translate(12 60)" filter="url(#rx-shadow)">
+                <rect x="167" y="-52" width="60" height="72" rx="10" fill="url(#rx-silver-gradient)"/>
+                <path d="M179-43v51m36-51v51" stroke="#fff" stroke-opacity=".24"/>
+                <rect x="144" y="4" width="106" height="25" rx="9" fill="#41484a"/>
+                <rect x="9" y="9" width="364" height="116" rx="28" fill="#1b2022"/>
+                <rect width="364" height="116" rx="28" fill="url(#rx-body-gradient)" stroke="#92999a" stroke-opacity=".45"/>
+                <rect x="8" y="8" width="348" height="100" rx="21" fill="url(#rx-glass-gradient)" stroke="#fff" stroke-opacity=".12"/>
+                <path d="M27 13h310" stroke="#fff" stroke-opacity=".15" stroke-linecap="round"/>
+                <use href="#dji-mark" x="144" y="29" width="76" height="60" fill="#e1e4e3"/>
+                <circle cx="182" cy="92" r="2.3" fill="#10c86b"/>
+              </g>
+            </svg>
+            <div class="visual-signal"><i></i><i></i><i></i></div><svg class="mini-brand" viewBox="0 0 28 20"><circle cx="3" cy="10" r="2" fill="#10c86b"/><g fill="currentColor"><rect x="10" y="6" width="2.5" height="8" rx="1.25"/><rect x="15" y="2" width="2.5" height="16" rx="1.25"/><rect x="20" y="6" width="2.5" height="8" rx="1.25"/></g></svg>
+          </div>
+          <p class="mode-kicker">USB RECEIVER</p>
+          <h3 data-i18n="usbTitle">USB 接收器</h3>
+          <dl class="mode-details">
+            <div><dt data-i18n="trigger">按键触发</dt><dd data-i18n="usbTrigger">稳定低延迟，即插即用</dd></div>
+            <div><dt data-i18n="midStop">边录边停</dt><dd data-i18n="usbStop">完全支持，直接使用接收器原生高质量音频</dd></div>
+            <div><dt data-i18n="bestFor">适合场景</dt><dd data-i18n="usbBest">固定桌面办公、追求最省心稳定的日常使用</dd></div>
+          </dl>
+        </article>
+        <article class="mode-card">
+          <div class="mode-visual bluetooth-visual" aria-hidden="true"><div class="bt-symbol"><svg viewBox="0 0 24 32"><path d="m12 2 8 7-8 7 8 7-8 7V2Zm0 14L4 8m8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="visual-signal"><i></i><i></i><i></i></div><svg class="mini-brand" viewBox="0 0 28 20"><circle cx="3" cy="10" r="2" fill="#10c86b"/><g fill="currentColor"><rect x="10" y="6" width="2.5" height="8" rx="1.25"/><rect x="15" y="2" width="2.5" height="16" rx="1.25"/><rect x="20" y="6" width="2.5" height="8" rx="1.25"/></g></svg></div>
+          <p class="mode-kicker">DIRECT BLUETOOTH</p>
+          <h3 data-i18n="bluetoothTitle">蓝牙直连</h3>
+          <dl class="mode-details">
+            <div><dt data-i18n="trigger">按键触发</dt><dd data-i18n="bluetoothTrigger">发射器配对 Mac 蓝牙即可直接响应</dd></div>
+            <div><dt data-i18n="midStop">边录边停</dt><dd data-i18n="bluetoothStop">通过内置「MicFlow DJI Mic」完整支持</dd></div>
+            <div><dt data-i18n="bestFor">适合场景</dt><dd data-i18n="bluetoothBest">移动办公、外出不想带 USB 接收器</dd></div>
+          </dl>
+        </article>
+      </div>
+    </section>
+
+    <section class="section container" id="quick-start">
+      <div class="section-heading"><p class="eyebrow">QUICK START</p><h2 data-i18n="quickHeading">一分钟完成设置</h2><p data-i18n="quickIntro">一次配置，之后只要按一下。</p></div>
+      <ol class="steps-grid">
+        <li class="step-card"><span class="step-number">01</span><div class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h3 data-i18n="step1Title">下载并安装</h3><p data-i18n="step1Body">下载 .dmg 安装包，将 MicFlow.app 拖入「应用程序」文件夹后打开。</p></li>
+        <li class="step-card"><span class="step-number">02</span><div class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 12 2 2 4-5m5 3a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h3 data-i18n="step2Title">按引导开启权限</h3><p data-i18n="step2Body">跟随应用内提示授权所需权限；若使用蓝牙直连，点击一次「安装麦克风」即可就绪。</p></li>
+        <li class="step-card"><span class="step-number">03</span><div class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div><h3 data-i18n="step3Title">录下快捷键，开说</h3><p data-i18n="step3Body">录下你语音应用的触发键并测试通过。关掉窗口，以后短按发射器配对键就行。</p></li>
+      </ol>
+      <details class="security-details">
+        <summary><span class="summary-icon">?</span><span data-i18n="securitySummary">首次打开时遇到 macOS 安全提示？点这里查看解决步骤</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        <div class="security-content">
+          <div><h4 data-i18n="unidentifiedTitle">提示“无法验证开发者”</h4><p data-i18n="unidentifiedBody">先尝试打开一次，然后前往「系统设置 → 隐私与安全性」，点击 MicFlow 旁的「仍要打开」即可。</p></div>
+          <div><h4 data-i18n="damagedTitle">提示“应用已损坏”</h4><p data-i18n="damagedBody">确认是从本页或 GitHub Releases 下载后，在终端运行以下命令清除下载隔离标记并重新打开：</p><div class="command-box"><code>xattr -cr /Applications/MicFlow.app</code><button id="copy-command" type="button"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="6" y="6" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 6V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span data-i18n="copy">复制</span></button></div></div>
+        </div>
+      </details>
+    </section>
+
+    <section class="section container faq-section" id="faq">
+      <div class="section-heading"><p class="eyebrow">FAQ</p><h2 data-i18n="faqHeading">你可能还想知道</h2></div>
+      <div class="faq-list">
+        <details><summary><span data-i18n="faq1Q">支持哪些设备和系统？</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-answer"><p data-i18n="faq1A">支持 DJI Mic Mini（已实机验证 01.01.00.56 与 02.03.17.00 固件），需要 macOS 14（Sonoma）或更新版本。</p></div></details>
+        <details><summary><span data-i18n="faq2Q">为什么只支持配对键，不支持短按电源键？</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-answer"><p><span data-i18n="faq2A">经实机测试，当前固件下短按发射器电源键不会向电脑发送按键信号，因此现版本仅映射配对键。更多技术调研记录可在 GitHub 仓库查看。</span> <a href="https://github.com/Lucas-learner/MicFlow" target="_blank" rel="noreferrer" data-i18n="learnMore">了解更多 →</a></p></div></details>
+        <details><summary><span data-i18n="faq3Q">USB 模式和蓝牙模式，在语音软件里怎么选麦克风？</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-answer"><p data-i18n="faq3A">使用 USB 接收器时，选择接收器自带的音频输入（通常显示为 Wireless Mic Rx）；仅在蓝牙直连时选择 MicFlow DJI Mic。</p></div></details>
+        <details><summary><span data-i18n="faq4Q">应用免费吗？会上传我的录音或数据吗？</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-answer"><p data-i18n="faq4A">完全免费且基于 MIT 协议开源。所有按键监听与音频处理均在本地完成，不联网、不收集任何隐私数据。</p></div></details>
+      </div>
+    </section>
+
+    <section class="bottom-cta container">
+      <div class="cta-pattern" aria-hidden="true"></div>
+      <div class="cta-copy"><div class="cta-logo"><svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#1a1a1a"/><circle cx="9" cy="20" r="2.5" fill="#10c86b"/><g fill="#f5f6f8" transform="translate(-1 0) skewX(-12)"><rect x="19" y="14" width="3.5" height="12" rx="1.75"/><rect x="25.5" y="9.5" width="3.5" height="21" rx="1.75"/><rect x="32" y="14" width="3.5" height="12" rx="1.75"/></g></svg></div><h2 data-i18n="ctaTitle">准备好解放双手了吗？</h2><p data-i18n="ctaBody">免费开源，立即下载 MicFlow for macOS。</p></div>
+      <div class="cta-actions"><a class="button button-primary js-download" href="https://github.com/Lucas-learner/MicFlow/releases/latest"><span data-i18n="downloadShort">下载 macOS 版</span><span aria-hidden="true">↗</span></a><a class="button button-secondary" href="https://github.com/Lucas-learner/MicFlow" target="_blank" rel="noreferrer" data-i18n="githubRepo">GitHub 仓库</a></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-main">
+      <div class="footer-brand"><a class="brand" href="#top"><svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#1a1a1a"/><circle cx="9" cy="20" r="2.5" fill="#10c86b"/><g fill="#f5f6f8" transform="translate(-1 0) skewX(-12)"><rect x="19" y="14" width="3.5" height="12" rx="1.75"/><rect x="25.5" y="9.5" width="3.5" height="21" rx="1.75"/><rect x="32" y="14" width="3.5" height="12" rx="1.75"/></g></svg><span>MicFlow</span></a><span class="footer-domain">micflow.zhang.sarl</span></div>
+      <div class="footer-links"><a href="https://github.com/Lucas-learner/MicFlow" target="_blank" rel="noreferrer">GitHub</a><a href="https://github.com/Lucas-learner/MicFlow/releases/latest" target="_blank" rel="noreferrer">Releases</a><a href="https://github.com/Lucas-learner/MicFlow/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer" data-i18n="changelog">更新日志</a><a href="https://github.com/Lucas-learner/MicFlow/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT License</a></div>
+      <p data-i18n="footerNote">开源项目 · 欢迎在 GitHub 提交反馈</p>
+    </div>
+    <div class="container footer-bottom"><span>MicFlow <span class="js-version">v0.6.1</span></span><span data-i18n="localPrivate">本地运行，无需账户，不收集数据。</span></div>
+  </footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
