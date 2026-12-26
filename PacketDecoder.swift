@@ -4,6 +4,7 @@ struct PacketDecoder {
     private var stream: [UInt8] = []
     private var status: [UInt8] = []
     private var lastPress: TimeInterval?
+    private var wasPressed = false
     private(set) var validStatuses = 0
 
     mutating func receive(_ bytes: [UInt8], now: TimeInterval) -> Int {
@@ -62,7 +63,15 @@ struct PacketDecoder {
             let pressed = status[12] == 1
             status.removeFirst(22)
             validStatuses += 1
-            guard pressed, lastPress.map({ now - $0 >= 0.5 }) ?? true else { return false }
+            // Count a press on the rising edge of the button state (released -> pressed)
+            // rather than on the level. One physical press is counted exactly once even when
+            // the pressed state is reported across several consecutive frames, while rapid
+            // multi-clicks still register because each press is a fresh rising edge. A short
+            // refractory filters contact bounce. The previous 0.5s level-debounce swallowed
+            // genuine double-clicks and made a quick second press feel "missed".
+            let risingEdge = pressed && !wasPressed
+            wasPressed = pressed
+            guard risingEdge, lastPress.map({ now - $0 >= 0.05 }) ?? true else { return false }
             lastPress = now
             return true
         }
