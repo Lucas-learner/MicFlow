@@ -95,7 +95,7 @@ swiftc -module-cache-path build/module-cache -O -parse-as-library \
   -L"$app/Contents/Frameworks" \
   -llc3.1 \
   build/LC3Shim.o \
-  App.swift Localization.swift USBReceiver.swift BluetoothReceiver.swift BluetoothAudioBridge.swift PacketDecoder.swift LaunchSettings.swift \
+  App.swift Localization.swift USBReceiver.swift BluetoothReceiver.swift BluetoothAudioBridge.swift PacketDecoder.swift LaunchSettings.swift AccessibilityFocus.swift \
   -o "$app/Contents/MacOS/$executable"
 
 # Ensure embedded Framework load path & clean ad-hoc signing

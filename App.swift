@@ -168,6 +168,7 @@ final class Monitor: ObservableObject {
     @AppStorage("shortcutKeyName") private var shortcutKeyName = ""
     @AppStorage("menuBarPulse") var menuBarPulse = true
     @AppStorage("launchSilently") var launchSilently = false
+    @AppStorage("autoFocusInput") var autoFocusInput = false
     @AppStorage("showMainWindowAfterPermissionSetup") private var showMainWindowAfterPermissionSetup = false
 
     var shouldOpenMainWindowOnLaunch: Bool {
@@ -294,6 +295,7 @@ final class Monitor: ObservableObject {
         if usbAutoLaunch != usbLaunchEnabled { usbAutoLaunch = usbLaunchEnabled }
 
         updateConnection()
+        syncAutoFocus()
         if !permissionsReady { showMainWindowAfterPermissionSetup = true }
     }
 
@@ -318,6 +320,20 @@ final class Monitor: ObservableObject {
             launchError = ""
         }
         usbAutoLaunch = LaunchSettings.usbAutoLaunchEnabled
+    }
+
+    func setAutoFocus(_ enabled: Bool) {
+        autoFocusInput = enabled
+        syncAutoFocus()
+    }
+
+    /// Run the focus observer only when auto-focus is enabled and accessibility is granted.
+    private func syncAutoFocus() {
+        if autoFocusInput && permissionsReady {
+            AccessibilityFocus.shared.start()
+        } else {
+            AccessibilityFocus.shared.stop()
+        }
     }
 
     func closeSettings() {
@@ -419,6 +435,7 @@ final class Monitor: ObservableObject {
         guard count > 0, !paused, permissionsReady,
               hasShortcut, !recordingShortcut, !testingShortcut else { return }
         if menuBarPulse { triggerPulse() }
+        if autoFocusInput { AccessibilityFocus.shared.focusBestInput() }
         for _ in 0..<count { postShortcut() }
     }
 
@@ -634,6 +651,13 @@ private struct SettingsSheet: View {
                     ))
                     Toggle(l.t("触发快捷键时菜单栏图标闪烁反馈", "Pulse Menu Bar Icon on Trigger"),
                            isOn: $monitor.menuBarPulse)
+                    Toggle(l.t("触发前自动聚焦输入框（无障碍）",
+                               "Auto-focus the input field before triggering (Accessibility)"),
+                           isOn: Binding(get: { monitor.autoFocusInput }, set: { monitor.setAutoFocus($0) }))
+                    Text(l.t("用无障碍接口找到当前应用里最可能的输入框并聚焦，让语音输入直接落到正确的框，无需先点鼠标。仅对暴露无障碍树的应用有效；纯自绘界面会跳过。",
+                             "Uses Accessibility to find and focus the most likely input field in the current app so dictation lands in the right place without clicking first. Works for apps that expose an accessibility tree; fully custom-drawn surfaces are skipped."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     Text(l.t("若尚未完成权限或快捷键设置，启动时仍会自动弹出主窗口。USB 自动启动通过 macOS 原生 launchd 实现，零后台常驻。",
                              "The main window still opens if permissions or shortcut are unset. USB auto-launch uses native launchd with zero background process."))
                         .font(.caption)
