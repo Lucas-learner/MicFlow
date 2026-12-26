@@ -31,12 +31,22 @@ enum DecoderTest {
             return count
         }
 
+        // idle never counts
         precondition(feed(idle, time: 1) == 0)
+        // first press: rising edge counts once
         precondition(feed(press, time: 2) == 1)
+        // held pressed across consecutive frames: no new rising edge (bounce/held rejection)
         precondition(feed(press, time: 2.1) == 0)
+        precondition(feed(press, time: 2.2) == 0)
+        // release then press again quickly: a fresh rising edge counts even < 0.5s later.
+        // The old level-debounce returned 0 here, swallowing genuine double-clicks.
+        precondition(feed(idle, time: 2.3) == 0)
+        precondition(feed(press, time: 2.4) == 1)
+        // invalid checksum is ignored and does not disturb edge state
+        precondition(feed(idle, time: 3.0) == 0)
         var corrupt = press
         corrupt[9] ^= 1
-        precondition(feed(corrupt, time: 3) == 0)
+        precondition(feed(corrupt, time: 3.1) == 0)
         precondition(feed(press, time: 4) == 1)
 
         // Verify fw 01.01.00.56 real capture
@@ -47,7 +57,7 @@ enum DecoderTest {
         precondition(feed(idleV2, time: 7) == 0)
         precondition(feed(pressV2, time: 8) == 1)
 
-        precondition(decoder.validStatuses == 8)
+        precondition(decoder.validStatuses == 12)
 
         // Verify 111-byte LC3plus payload & sequence extraction alongside status bytes
         var audioFrames = 0
@@ -66,7 +76,7 @@ enum DecoderTest {
             audioFrames += 1
         }
         precondition(audioFrames == 1 && lastSeq == 0x2a)
-        print("PASS: partial reads, idle/press across jtc268, fw 01.01.00.56, and fw 02.03.17.00, debounce, invalid checksum, LC3 frame extraction")
+        print("PASS: partial reads, idle/press across jtc268, fw 01.01.00.56, and fw 02.03.17.00, rising-edge multi-click, invalid checksum, LC3 frame extraction")
     }
 
     private static func bytes(_ hex: String) -> [UInt8] {

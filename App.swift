@@ -80,6 +80,51 @@ enum ShortcutKey {
     }
 }
 
+/// A recordable keyboard shortcut. Click 1 keeps using the legacy @AppStorage fields
+/// for backward compatibility; clicks 2...4 are stored as a JSON map.
+struct Shortcut: Codable, Equatable {
+    var keyCode: Int = -1
+    var command = false
+    var control = false
+    var option = false
+    var shift = false
+    var name: String = ""
+    var isSet: Bool { UInt16(exactly: keyCode) != nil }
+}
+
+/// Groups raw button presses into single/double/triple/quadruple clicks.
+/// Each press (re)arms a quiet-window timer; when no further press arrives within
+/// `window`, the accumulated click count is fired once. Distinguishing click counts
+/// inherently adds up to `window` of latency to a single click.
+@MainActor
+final class ClickAggregator {
+    var window: TimeInterval = 0.4
+    let maxClicks: Int
+    private let onFire: (Int) -> Void
+    private var count = 0
+    private var generation = 0
+
+    init(maxClicks: Int = 4, onFire: @escaping (Int) -> Void) {
+        self.maxClicks = maxClicks
+        self.onFire = onFire
+    }
+
+    func register(_ presses: Int) {
+        guard presses > 0 else { return }
+        count = min(count + presses, maxClicks)
+        generation += 1
+        let gen = generation
+        let delay = window
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard let self, gen == self.generation else { return }
+            let clicks = self.count
+            self.count = 0
+            self.onFire(clicks)
+        }
+    }
+}
+
 @MainActor
 final class Monitor: ObservableObject {
     @Published var source: InputSource = .auto {
@@ -161,11 +206,47 @@ final class Monitor: ObservableObject {
 
     @AppStorage("keyCode") private var keyCode = -1
     var hasShortcut: Bool { UInt16(exactly: keyCode) != nil }
+    var singleShortcut: Shortcut {
+        Shortcut(keyCode: keyCode, command: command, control: control, option: option, shift: shift, name: shortcutKeyName)
+    }
+    func shortcut(forClick click: Int) -> Shortcut {
+        click == 1 ? singleShortcut : (multiClickShortcuts[click] ?? Shortcut())
+    }
+    var editingShortcutSet: Bool { shortcut(forClick: editingClick).isSet }
+    func setShortcut(_ sc: Shortcut, forClick click: Int) {
+        if click == 1 {
+            keyCode = sc.keyCode; command = sc.command; control = sc.control
+            option = sc.option; shift = sc.shift; shortcutKeyName = sc.name
+        } else {
+            multiClickShortcuts[click] = sc.isSet ? sc : nil
+        }
+    }
+    private func persistMultiClickShortcuts() {
+        let stringKeyed = Dictionary(uniqueKeysWithValues: multiClickShortcuts.map { (String($0.key), $0.value) })
+        if let data = try? JSONEncoder().encode(stringKeyed) {
+            UserDefaults.standard.set(data, forKey: multiClickKey)
+        }
+    }
+    private func loadMultiClickShortcuts() {
+        guard let data = UserDefaults.standard.data(forKey: multiClickKey),
+              let stringKeyed = try? JSONDecoder().decode([String: Shortcut].self, from: data) else { return }
+        multiClickShortcuts = Dictionary(uniqueKeysWithValues: stringKeyed.compactMap { key, value in
+            Int(key).map { ($0, value) }
+        })
+    }
     @AppStorage("command") var command = false
     @AppStorage("control") var control = false
     @AppStorage("option") var option = false
     @AppStorage("shift") var shift = false
     @AppStorage("shortcutKeyName") private var shortcutKeyName = ""
+    @AppStorage("multiClickEnabled") var multiClickEnabled = false
+    @Published var editingClick: Int = 1 {
+        didSet { if editingClick != oldValue { updateShortcutLabel() } }
+    }
+    @Published var multiClickShortcuts: [Int: Shortcut] = [:] {
+        didSet { persistMultiClickShortcuts() }
+    }
+    private let multiClickKey = "multiClickShortcuts"
     @AppStorage("menuBarPulse") var menuBarPulse = true
     @AppStorage("launchSilently") var launchSilently = false
     @AppStorage("showMainWindowAfterPermissionSetup") private var showMainWindowAfterPermissionSetup = false
@@ -213,6 +294,9 @@ final class Monitor: ObservableObject {
         }
         return receiver
     }()
+    private lazy var clickAggregator = ClickAggregator { [weak self] clicks in
+        self?.dispatchClick(clicks)
+    }
 
     init() {
         migrateLegacyPreferencesIfNeeded()
@@ -221,6 +305,7 @@ final class Monitor: ObservableObject {
         if !hasShortcut && UserDefaults.standard.bool(forKey: "sendShortcut") {
             keyCode = 79
         }
+        loadMultiClickShortcuts()
         updateShortcutLabel()
         // Populate permissions and device presence synchronously so frame 0 has no warning flash.
         update(refreshLoginStatus: true)
@@ -419,7 +504,20 @@ final class Monitor: ObservableObject {
         guard count > 0, !paused, permissionsReady,
               hasShortcut, !recordingShortcut, !testingShortcut else { return }
         if menuBarPulse { triggerPulse() }
-        for _ in 0..<count { postShortcut() }
+        if multiClickEnabled {
+            clickAggregator.register(count)
+        } else {
+            for _ in 0..<count { dispatchClick(1) }
+        }
+    }
+
+    /// Fire the shortcut mapped to a click count. Click 1 is the primary (voice) trigger;
+    /// higher counts fire only when explicitly mapped, so an accidental double-click never
+    /// double-toggles the single-click action.
+    private func dispatchClick(_ clicks: Int) {
+        let sc = shortcut(forClick: clicks)
+        guard sc.isSet else { return }
+        postShortcut(sc)
     }
 
     private func triggerPulse() {
@@ -490,34 +588,45 @@ final class Monitor: ObservableObject {
     }
 
     private func saveShortcut(code: UInt16, flags: NSEvent.ModifierFlags, name: String) {
-        keyCode = Int(code)
-        command = flags.contains(.command)
-        control = flags.contains(.control)
-        option = flags.contains(.option)
-        shift = flags.contains(.shift)
-        shortcutKeyName = name
+        let sc = Shortcut(keyCode: Int(code), command: flags.contains(.command),
+                          control: flags.contains(.control), option: flags.contains(.option),
+                          shift: flags.contains(.shift), name: name)
+        setShortcut(sc, forClick: editingClick)
         cancelShortcutRecording()
         updateShortcutLabel()
         mappingStatus = ""
     }
 
     private func updateShortcutLabel() {
-        guard let code = UInt16(exactly: keyCode) else {
-            shortcutLabel = l10n.t("未设置", "Not Set")
-            return
+        shortcutLabel = label(for: shortcut(forClick: editingClick))
+    }
+
+    func label(for sc: Shortcut) -> String {
+        guard let code = UInt16(exactly: sc.keyCode) else {
+            return l10n.t("未设置", "Not Set")
         }
-        let modifiers: [String] = [(control, "⌃"), (option, "⌥"), (shift, "⇧"), (command, "⌘")]
+        let modifiers: [String] = [(sc.control, "⌃"), (sc.option, "⌥"), (sc.shift, "⇧"), (sc.command, "⌘")]
             .compactMap { enabled, symbol in enabled ? symbol : nil }
         let localizedBuiltin = (language.isChinese ? ShortcutKey.modifierNamesZH[code] ?? ShortcutKey.namesZH[code]
                                 : ShortcutKey.modifierNamesEN[code] ?? ShortcutKey.namesEN[code])
-        let name = localizedBuiltin ?? (shortcutKeyName.isEmpty
+        let name = localizedBuiltin ?? (sc.name.isEmpty
             ? ShortcutKey.name(for: code, zh: language.isChinese)
-            : shortcutKeyName)
-        shortcutLabel = (modifiers + [name]).joined(separator: " + ")
+            : sc.name)
+        return (modifiers + [name]).joined(separator: " + ")
+    }
+
+    func clickName(_ click: Int) -> String {
+        switch click {
+        case 1: return l10n.t("单击", "Single")
+        case 2: return l10n.t("双击", "Double")
+        case 3: return l10n.t("三击", "Triple")
+        default: return l10n.t("四击", "Quadruple")
+        }
     }
 
     func testShortcut() {
-        guard hasShortcut, !testingShortcut, !recordingShortcut else { return }
+        let sc = shortcut(forClick: editingClick)
+        guard sc.isSet, !testingShortcut, !recordingShortcut else { return }
         guard AXIsProcessTrusted() || CGPreflightPostEventAccess() else {
             mappingStatus = l10n.t("macOS 未授予发送键盘事件的权限，请先完成授权", "Grant Accessibility permission before testing")
             return
@@ -543,7 +652,7 @@ final class Monitor: ObservableObject {
         }
 
         mappingStatus = l10n.t("正在测试，请保持本窗口在前台", "Testing — keep this window focused")
-        postShortcut(testID: id)
+        postShortcut(sc, testID: id)
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1))
             let msg = self?.l10n.t("未在本窗口收到完整按键，请保持本窗口在前台再试", "Key event not received — keep this window focused and retry") ?? ""
@@ -560,12 +669,12 @@ final class Monitor: ObservableObject {
         mappingStatus = status
     }
 
-    private func postShortcut(testID: Int64? = nil) {
+    private func postShortcut(_ shortcut: Shortcut, testID: Int64? = nil) {
         guard AXIsProcessTrusted() || CGPreflightPostEventAccess() else {
             mappingStatus = l10n.t("已识别配对键，macOS 尚未允许发送键盘事件", "Button detected, but Accessibility permission is missing")
             return
         }
-        guard let code = UInt16(exactly: keyCode),
+        guard let code = UInt16(exactly: shortcut.keyCode),
               let source = CGEventSource(stateID: .hidSystemState),
               let down = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true),
               let up = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)
@@ -575,10 +684,10 @@ final class Monitor: ObservableObject {
         }
 
         var flags: CGEventFlags = []
-        if command { flags.insert(.maskCommand) }
-        if control { flags.insert(.maskControl) }
-        if option { flags.insert(.maskAlternate) }
-        if shift { flags.insert(.maskShift) }
+        if shortcut.command { flags.insert(.maskCommand) }
+        if shortcut.control { flags.insert(.maskControl) }
+        if shortcut.option { flags.insert(.maskAlternate) }
+        if shortcut.shift { flags.insert(.maskShift) }
         if let modifier = ShortcutKey.modifiers[code] {
             down.type = .flagsChanged
             up.type = .flagsChanged
@@ -785,6 +894,28 @@ private struct MainView: View {
             }
 
             Section(l.t("配对键快捷键", "Link Button Shortcut")) {
+                Toggle(l.t("启用多击映射（单击 / 双击 / 三击 / 四击）",
+                           "Enable multi-click mapping (single / double / triple / quadruple)"),
+                       isOn: $monitor.multiClickEnabled)
+                if monitor.multiClickEnabled {
+                    Picker(l.t("编辑点击", "Editing click"), selection: $monitor.editingClick) {
+                        Text(l.t("单击", "Single")).tag(1)
+                        Text(l.t("双击", "Double")).tag(2)
+                        Text(l.t("三击", "Triple")).tag(3)
+                        Text(l.t("四击", "Quadruple")).tag(4)
+                    }
+                    .pickerStyle(.segmented)
+                    ForEach(1...4, id: \.self) { click in
+                        LabeledContent(monitor.clickName(click),
+                                       value: monitor.label(for: monitor.shortcut(forClick: click)))
+                            .font(.caption)
+                            .foregroundStyle(click == monitor.editingClick ? .primary : .secondary)
+                    }
+                    Text(l.t("多击判定需等待约 0.4 秒静默窗口，单击会略有延迟。未映射的连击不会触发单击动作。",
+                             "Multi-click detection waits for a ~0.4s quiet window, adding slight latency to a single click. Unmapped click counts do not fall back to the single-click action."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 LabeledContent(l.t("当前快捷键", "Current Shortcut"), value: monitor.shortcutLabel)
                 if monitor.recordingShortcut {
                     Text(l.t("请按下一个键或一组组合键。松开单独的修饰键也可以录制。",
@@ -796,7 +927,7 @@ private struct MainView: View {
                         Button(l.t("录制快捷键", "Record Shortcut"), action: monitor.startShortcutRecording)
                         Spacer()
                         Button(l.t("测试当前快捷键", "Test Shortcut"), action: monitor.testShortcut)
-                            .disabled(!monitor.hasShortcut || monitor.testingShortcut || !monitor.sendingAllowed)
+                            .disabled(!monitor.editingShortcutSet || monitor.testingShortcut || !monitor.sendingAllowed)
                     }
                 }
                 if !monitor.mappingStatus.isEmpty {
@@ -833,6 +964,9 @@ private struct MainView: View {
             SettingsSheet(monitor: monitor)
         }
         .onDisappear(perform: monitor.cancelShortcutRecording)
+        .onChange(of: monitor.multiClickEnabled) { _, enabled in
+            if !enabled { monitor.editingClick = 1 }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { monitor.update() }
             else { monitor.cancelShortcutRecording() }
